@@ -34,7 +34,8 @@ export async function api<T = any>(path: string, options: ApiOptions = {}): Prom
   }
 
   // Qualquer mutacao bem-sucedida invalida os dados em cache de todas as telas.
-  if (method === 'POST' || method === 'PUT' || method === 'DELETE' || method === 'PATCH') {
+  // Conversar com o app nao muda dado nenhum; quando muda, quem avisa e o lib/chat.
+  if (path !== '/api/chat' && (method === 'POST' || method === 'PUT' || method === 'DELETE' || method === 'PATCH')) {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT, { detail: { method, path } }));
     }

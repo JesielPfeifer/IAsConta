@@ -111,7 +111,7 @@ export default function Conversa() {
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 md:px-14">
           <div className="mx-auto flex min-h-full max-w-[920px] flex-col justify-end gap-3 py-6">
-            {loading ? <Loading /> : recentes.length === 0 ? (
+            {loading && transactions.length === 0 ? <Loading /> : recentes.length === 0 ? (
               <Balao app larga>
                 <span className="block font-semibold">{nomeDoMes(mes, false).replace(/^./, (l) => l.toUpperCase())} ainda tá em branco.</span>
                 <span className="mt-1 block text-ink-2">Escreve aqui embaixo o que gastaram, tipo “gastei 50 no mercado”, ou conecta o banco.</span>
