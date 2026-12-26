@@ -5,7 +5,7 @@ import { authMiddleware } from "../middleware/auth.js";
 import { getSetting } from "../services/settings.js";
 import { logger } from "../../lib/logger.js";
 import { brl } from "../../lib/money.js";
-import { contaRepetida, lerLancamento } from "../../lib/lancamento.js";
+import { contaRepetida, lerLancamento, separarOutroGasto } from "../../lib/lancamento.js";
 import { findOrCreateCategory } from "./transactions.js";
 
 const router = Router();
@@ -183,7 +183,8 @@ function quandoFoi(data: string, hoje: string): string {
  */
 async function anotar(user: { id: string; name: string }, mensagem: string): Promise<{ reply: string; created: boolean } | null> {
   const hoje = hojeNoBrasil();
-  const leitura = lerLancamento(mensagem, hoje);
+  const { mensagem: frase, outroGasto } = separarOutroGasto(mensagem);
+  const leitura = lerLancamento(frase, hoje);
   if (!leitura) return null;
   if (!leitura.ok) {
     return {
@@ -196,17 +197,20 @@ async function anotar(user: { id: string; name: string }, mensagem: string): Pro
   const l = leitura.lancamento;
 
   // Conta que já está na lista não pode entrar de novo como gasto: somaria duas vezes.
-  if (l.tipo === "EXPENSE") {
+  if (l.tipo === "EXPENSE" && !outroGasto) {
     const [ano, mes] = hoje.split("-").map(Number);
     const abertas = await prisma.bill.findMany({
       where: { userId: user.id, isPaid: false, dueDate: { lt: new Date(Date.UTC(ano, mes + 1, 1)) } },
       orderBy: { dueDate: "asc" },
     });
-    const conta = contaRepetida(mensagem, l.valor, abertas);
-    if (conta) {
+    const repetida = contaRepetida(frase, l.valor, abertas);
+    if (repetida) {
+      const { conta, certeza } = repetida;
       return {
         created: false,
-        reply: `${conta.name} já tá em Contas, com ${brl(conta.amount)} em aberto. Marca “Paguei” lá, que assim não soma duas vezes.`,
+        reply: certeza
+          ? `${conta.name} já tá em Contas, com ${brl(conta.amount)} em aberto. Marca “Paguei” lá, que assim não soma duas vezes.`
+          : `Isso é a conta ${conta.name}, de ${brl(conta.amount)}? Se for, marca “Paguei” em Contas. Se não for, manda de novo com “outro gasto” no fim que eu anoto.`,
       };
     }
   }

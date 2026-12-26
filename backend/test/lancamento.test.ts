@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { contaRepetida, lerLancamento, lerValor } from "../src/lib/lancamento.js";
+import { contaRepetida, lerLancamento, lerValor, separarOutroGasto } from "../src/lib/lancamento.js";
 import { extractCategory, parseWithRegex } from "../src/bot/nlp/regex.js";
 
 const HOJE = "2026-12-26";
@@ -76,13 +76,23 @@ test("a data nunca cai no futuro", () => {
 
 test("reconhece conta que já está na lista sem confundir nome parecido", () => {
   const contas = [{ name: "Luz", amount: 300 }, { name: "Mercado Livre", amount: 59.9 }, { name: "Prestação da casa", amount: 1290 }];
-  const achar = (frase: string, valor: number) => contaRepetida(frase, valor, contas)?.name;
+  const achar = (frase: string, valor: number) => {
+    const r = contaRepetida(frase, valor, contas);
+    return r && (r.certeza ? r.conta.name : `${r.conta.name}?`);
+  };
   assert.equal(achar("gastei 300 na conta de luz", 300), "Luz");
   assert.equal(achar("paguei a luz 280", 280), "Luz");
   assert.equal(achar("paguei 80 no mercado", 80), undefined);
   assert.equal(achar("paguei 59,90 no mercado livre", 59.9), "Mercado Livre");
-  assert.equal(achar("paguei 1290 da prestação", 1290), "Prestação da casa");
+  assert.equal(achar("paguei 59,90 no mercado", 59.9), "Mercado Livre?");
+  assert.equal(achar("paguei 1290 da prestação", 1290), "Prestação da casa?");
   assert.equal(achar("gastei 40 na casa de festas", 40), undefined);
+});
+
+test("aceita \"outro gasto\" no fim como resposta, sem sujar a descrição", () => {
+  assert.deepEqual(separarOutroGasto("gastei 80 no mercado, outro gasto"), { mensagem: "gastei 80 no mercado", outroGasto: true });
+  assert.deepEqual(separarOutroGasto("gastei 80 no mercado (é outro gasto)."), { mensagem: "gastei 80 no mercado", outroGasto: true });
+  assert.deepEqual(separarOutroGasto("gastei 80 no mercado"), { mensagem: "gastei 80 no mercado", outroGasto: false });
 });
 
 test("o bot do WhatsApp lê milhar sem ponto e não confunde posto com pós", () => {

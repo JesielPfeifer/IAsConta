@@ -145,18 +145,29 @@ const palavrasDe = (s: string) =>
   (s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z]{3,}/g) ?? ([] as string[])).filter((p) => !GENERICAS.has(p));
 
 /**
- * Conta em aberto que a frase provavelmente está pagando, para o gasto não somar
- * duas vezes. Vale o nome inteiro ("luz") ou parte dele com o mesmo valor: só
- * "mercado" não é a conta "Mercado Livre".
+ * Conta em aberto que a frase pode estar pagando, para o gasto não somar duas vezes.
+ * O nome inteiro ("luz") é certeza. Parte do nome com o mesmo valor ("mercado" e
+ * "Mercado Livre") é só suspeita: quem chama pergunta antes de decidir.
  */
-export function contaRepetida<T extends { name: string; amount: number }>(mensagem: string, valor: number, abertas: T[]): T | undefined {
+export function contaRepetida<T extends { name: string; amount: number }>(
+  mensagem: string,
+  valor: number,
+  abertas: T[]
+): { conta: T; certeza: boolean } | undefined {
   const ditas = new Set(palavrasDe(mensagem));
-  const nomeInteiro = (b: T) => {
+  const certa = abertas.find((b) => {
     const nome = palavrasDe(b.name);
     return nome.length > 0 && nome.every((p) => ditas.has(p));
-  };
-  return (
-    abertas.find(nomeInteiro) ??
-    abertas.find((b) => Math.abs(b.amount - valor) < 0.01 && palavrasDe(b.name).some((p) => ditas.has(p)))
-  );
+  });
+  if (certa) return { conta: certa, certeza: true };
+  const talvez = abertas.find((b) => Math.abs(b.amount - valor) < 0.01 && palavrasDe(b.name).some((p) => ditas.has(p)));
+  return talvez && { conta: talvez, certeza: false };
+}
+
+const OUTRO_GASTO = /(?:[\s,.;:()-]+(?:é|e|eh))?[\s,.;:()-]+outro\s+gasto[\s.!)]*$/i;
+
+/** "gastei 80 no mercado, outro gasto": a resposta de quem já disse que não é a conta. */
+export function separarOutroGasto(mensagem: string): { mensagem: string; outroGasto: boolean } {
+  const limpa = mensagem.replace(OUTRO_GASTO, "");
+  return { mensagem: limpa, outroGasto: limpa !== mensagem };
 }

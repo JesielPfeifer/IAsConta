@@ -125,12 +125,12 @@ export default function SetupWizard() {
   }
 
   function responder(texto: string) {
-    setRespostas((r) => ({ ...r, [step]: texto }));
+    if (texto) setRespostas((r) => ({ ...r, [step]: texto }));
   }
 
+  // Pular não apaga o que já foi salvo: quem volta e pula continua com a resposta de antes.
   function pular() {
     setError('');
-    responder('');
     setStep((s) => s + 1);
   }
 

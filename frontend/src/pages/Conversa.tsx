@@ -65,7 +65,7 @@ export default function Conversa() {
   const mes = dayjs().format('YYYY-MM');
   const pessoas = usePessoas();
   const { transactions, loading } = useTransactions({ month: mes });
-  const { contas, pagar, passar } = useCombinado();
+  const { contas, pronto, erro: erroContas, pagar, passar } = useCombinado();
   const { resumo, meta } = useResumo(mes);
   const { falas, pensando } = useChat();
   const [ocupada, setOcupada] = useState('');
@@ -201,7 +201,7 @@ export default function Conversa() {
         )}
         <div className="mt-8 border-t border-line pt-6">
           <h2 className="h-sheet mb-4">Combinado</h2>
-          <Combinado contas={contas} />
+          {pronto && <Combinado contas={contas} erro={erroContas} />}
         </div>
         {meta && (
           <div className="mt-8 border-t border-line pt-6">
