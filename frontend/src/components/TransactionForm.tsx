@@ -33,24 +33,30 @@ interface TransactionFormData {
   isFixed: boolean;
 }
 
+/** O que vai para a API: o que ficou em branco vira null. */
+type TransactionPayload = Omit<TransactionFormData, 'categoryId' | 'paymentMethod'> & {
+  categoryId: string | null;
+  paymentMethod: string | null;
+};
+
 interface Props {
   transaction?: {
     id: string;
     amount: number;
     description: string;
     type: string;
-    categoryId?: string;
+    categoryId?: string | null;
     category?: { id: string; name: string };
     person?: string;
     date: string;
     isShared?: boolean;
     categoryName?: string;
-    paymentMethod?: string;
+    paymentMethod?: string | null;
     totalInstallments?: number;
     currentInstallment?: number;
     isFixed?: boolean;
   } | null;
-  onSave: (data: TransactionFormData) => void;
+  onSave: (data: TransactionPayload) => void;
   onClose: () => void;
 }
 
@@ -114,7 +120,14 @@ export default function TransactionForm({ transaction, onSave, onClose }: Props)
 
     setLoading(true);
     try {
-      const payload = { ...form, date: new Date(form.date + 'T12:00:00.000Z').toISOString() };
+      // Campo vazio vai como null: a API recusa '' em categoria e mês.
+      const payload = {
+        ...form,
+        categoryId: form.categoryId || null,
+        paymentMethod: form.paymentMethod || null,
+        referenceMonth: form.referenceMonth || null,
+        date: new Date(form.date + 'T12:00:00.000Z').toISOString(),
+      };
       await onSave(payload);
     } catch (err: any) {
       setError(err.message || 'Não deu pra salvar. Tenta de novo.');

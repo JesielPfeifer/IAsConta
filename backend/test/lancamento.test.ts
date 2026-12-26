@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lerLancamento, lerValor } from "../src/lib/lancamento.js";
+import { contaRepetida, lerLancamento, lerValor } from "../src/lib/lancamento.js";
 import { extractCategory, parseWithRegex } from "../src/bot/nlp/regex.js";
 
 const HOJE = "2026-12-26";
@@ -23,6 +23,7 @@ test("lê o valor em todos os formatos usados no Brasil", () => {
     ["gastei 50 reais e 90 centavos na farmácia", 50.9],
     ["comprei 2 pizzas por R$ 89,90", 89.9],
     ["gastei 10.690,00 na reforma.", 10690],
+    ["comprei um iphone 15 por R$ 3.000,00", 3000],
     ["paguei 30 pila no estacionamento", 30],
   ];
   for (const [frase, valor] of casos) assert.equal(ler(frase).valor, valor, frase);
@@ -31,7 +32,7 @@ test("lê o valor em todos os formatos usados no Brasil", () => {
 });
 
 test("pergunta quando o valor não está claro, em vez de chutar", () => {
-  for (const frase of ["comprei 2 pizzas", "gastei 50 no mercado e 30 na farmácia", "gastei 1,234 no mercado", "gastei 0 no mercado"])
+  for (const frase of ["comprei 2 pizzas", "gastei 50 no mercado e 30 na farmácia", "gastei 50 reais no mercado e 30 na farmácia", "gastei R$ 50 no mercado, 30", "gastei 1,234 no mercado", "gastei 0 no mercado"])
     assert.deepEqual(lerLancamento(frase, HOJE), { ok: false, motivo: "valor" }, frase);
 });
 
@@ -71,6 +72,17 @@ test("a data nunca cai no futuro", () => {
   assert.equal(ler("gastei 50 no mercado 05/12").data, "2026-12-05");
   assert.equal(ler("gastei 50 no mercado 30/12").data, "2025-12-30");
   assert.equal(ler("gastei 50 no mercado dia 12").valor, 50);
+});
+
+test("reconhece conta que já está na lista sem confundir nome parecido", () => {
+  const contas = [{ name: "Luz", amount: 300 }, { name: "Mercado Livre", amount: 59.9 }, { name: "Prestação da casa", amount: 1290 }];
+  const achar = (frase: string, valor: number) => contaRepetida(frase, valor, contas)?.name;
+  assert.equal(achar("gastei 300 na conta de luz", 300), "Luz");
+  assert.equal(achar("paguei a luz 280", 280), "Luz");
+  assert.equal(achar("paguei 80 no mercado", 80), undefined);
+  assert.equal(achar("paguei 59,90 no mercado livre", 59.9), "Mercado Livre");
+  assert.equal(achar("paguei 1290 da prestação", 1290), "Prestação da casa");
+  assert.equal(achar("gastei 40 na casa de festas", 40), undefined);
 });
 
 test("o bot do WhatsApp lê milhar sem ponto e não confunde posto com pós", () => {

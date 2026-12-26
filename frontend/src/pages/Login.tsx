@@ -39,7 +39,7 @@ export default function Login() {
   if (user) return <Navigate to="/conversa" replace />;
 
   return (
-    <div className="grid min-h-dvh bg-paper pt-topo pb-base lg:grid-cols-[1fr_1.27fr]">
+    <div className="px-lados grid min-h-dvh bg-paper pt-topo pb-base lg:grid-cols-[1fr_1.27fr]">
       <div className="flex flex-col px-6 py-8 lg:px-[clamp(40px,6vw,88px)] lg:py-14">
         <a href="/" className="self-start" aria-label="Voltar pra página inicial"><Brand /></a>
         <div className="my-auto w-full max-w-[440px] py-10">

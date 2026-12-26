@@ -57,6 +57,13 @@ export function PessoasProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(DATA_CHANGED_EVENT, aoMudar);
   }, [carregar, user?.id]);
 
+  // Espera os nomes um instante para a tela não trocar "Teu par" pelo nome na cara
+  // da pessoa, mas nunca segura o app por causa deles.
+  useEffect(() => {
+    const t = window.setTimeout(() => setPronto(true), 1200);
+    return () => window.clearTimeout(t);
+  }, []);
+
   if (!pronto) return null;
   return <Contexto.Provider value={resolver(settings, user?.name)}>{children}</Contexto.Provider>;
 }

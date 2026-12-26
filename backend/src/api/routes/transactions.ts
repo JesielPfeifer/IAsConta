@@ -30,6 +30,8 @@ const createTransactionSchema = z.object({
   currentInstallment: z.number().int().optional(),
   installmentGroupId: z.string().optional(),
   isFixed: z.boolean().optional(),
+  // "Contar em outro mês": mesma validação do PUT.
+  referenceMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullable().optional(),
 });
 
 const updateTransactionSchema = z.object({

@@ -110,9 +110,13 @@ export function lerLancamento(mensagem: string, hoje: string): Leitura | null {
   });
   const comMoeda = achados.filter((a) => a.comMoeda);
   const candidatos = comMoeda.length ? comMoeda : achados;
+  // Com um valor marcado ("R$", "reais"), número solto só passa se for quantidade
+  // ("2 pizzas por R$ 89,90"). Em "50 reais no mercado e 30 na farmácia" são dois gastos.
+  const sobrouValor = comMoeda.length > 0 && achados.some((a) => !a.comMoeda && DEPOIS_DE_VALOR.test(resto.slice(a.inicio + a.texto.length)));
   const [achado] = candidatos;
   const claro =
     candidatos.length === 1 &&
+    !sobrouValor &&
     achado.valor !== null &&
     achado.valor > 0 &&
     // "comprei 2 pizzas" não é R$ 2,00.
@@ -134,4 +138,25 @@ export function lerLancamento(mensagem: string, hoje: string): Leitura | null {
       data,
     },
   };
+}
+
+const GENERICAS = new Set(["conta", "contas", "fatura", "boleto", "das", "dos"]);
+const palavrasDe = (s: string) =>
+  (s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z]{3,}/g) ?? ([] as string[])).filter((p) => !GENERICAS.has(p));
+
+/**
+ * Conta em aberto que a frase provavelmente está pagando, para o gasto não somar
+ * duas vezes. Vale o nome inteiro ("luz") ou parte dele com o mesmo valor: só
+ * "mercado" não é a conta "Mercado Livre".
+ */
+export function contaRepetida<T extends { name: string; amount: number }>(mensagem: string, valor: number, abertas: T[]): T | undefined {
+  const ditas = new Set(palavrasDe(mensagem));
+  const nomeInteiro = (b: T) => {
+    const nome = palavrasDe(b.name);
+    return nome.length > 0 && nome.every((p) => ditas.has(p));
+  };
+  return (
+    abertas.find(nomeInteiro) ??
+    abertas.find((b) => Math.abs(b.amount - valor) < 0.01 && palavrasDe(b.name).some((p) => ditas.has(p)))
+  );
 }

@@ -8,14 +8,14 @@ export interface Transaction {
   amount: number;
   description: string;
   type: 'EXPENSE' | 'INCOME';
-  categoryId?: string;
+  categoryId?: string | null;
   category?: { id: string; name: string };
   categoryName?: string;
   person?: string;
   date: string;
   isShared: boolean;
   source?: string;
-  paymentMethod?: string;
+  paymentMethod?: string | null;
   totalInstallments?: number;
   currentInstallment?: number;
   isFixed?: boolean;

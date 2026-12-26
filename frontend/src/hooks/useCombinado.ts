@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { api } from '../api/client';
 import { useAutoRefresh } from './useAutoRefresh';
+import { PLUGGY_POLL_MS, usePluggyAutoSync } from './usePluggyAutoSync';
 
 export interface ContaAberta {
   id: string;
@@ -16,10 +17,16 @@ export interface ContaAberta {
 export function useCombinado() {
   const [contas, setContas] = useState<ContaAberta[]>([]);
   const [pronto, setPronto] = useState(false);
+  const [erro, setErro] = useState(false);
+  const busca = useRef(0);
 
   const carregar = useCallback(async () => {
+    // Resposta atrasada não pode trazer de volta uma conta que acabou de ser paga.
+    const esta = ++busca.current;
     try {
       const data = await api('/api/bills');
+      if (esta !== busca.current) return;
+      setErro(false);
       const limite = dayjs().add(1, 'month').endOf('month');
       setContas(
         (Array.isArray(data) ? (data as ContaAberta[]) : [])
@@ -27,15 +34,17 @@ export function useCombinado() {
           .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
       );
     } catch {
-      setContas([]);
+      // Fica a última lista boa: "nada pra pagar" por falha de rede seria mentira.
+      if (esta === busca.current) setErro(true);
     } finally {
-      setPronto(true);
+      if (esta === busca.current) setPronto(true);
     }
   }, []);
-  useAutoRefresh(carregar, []);
+  const autoSync = usePluggyAutoSync();
+  useAutoRefresh(carregar, [], { pollMs: PLUGGY_POLL_MS, enabled: autoSync });
 
   const pagar = (id: string) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ isPaid: true }) });
   const passar = (id: string, person: string) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ person }) });
 
-  return { contas, pronto, pagar, passar };
+  return { contas, pronto, erro, pagar, passar };
 }

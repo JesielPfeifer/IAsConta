@@ -37,7 +37,7 @@ export default function Layout() {
 
   return (
     <ChatProvider>
-      <div className="flex h-dvh overflow-hidden">
+      <div className="px-lados flex h-dvh overflow-hidden">
         <nav aria-label="Menu" className="hidden w-[92px] shrink-0 flex-col items-center gap-3 overflow-y-auto bg-desk py-6 md:flex">
           <Link to="/conversa" aria-label="IAsConta, início" className="mb-3"><Mark /></Link>
           {MENU.map(({ to, label, Icon }) => {

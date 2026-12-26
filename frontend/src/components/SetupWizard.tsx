@@ -28,6 +28,8 @@ export default function SetupWizard() {
   const [visible, setVisible] = useState(false);
   const [checking, setChecking] = useState(true);
   const [step, setStep] = useState(0);
+  /** O que foi salvo de verdade em cada passo. Pulado fica vazio, mesmo com texto no campo. */
+  const [respostas, setRespostas] = useState<Record<number, string>>({});
 
   const [salary, setSalary] = useState('');
   const [cardName, setCardName] = useState('');
@@ -113,12 +115,23 @@ export default function SetupWizard() {
       setSaving(false);
       return;
     }
+    responder(step === 1 && salary.trim() ? formatar(salary) : step === 2 ? cardName.trim() : step === 3 ? [husbandName.trim(), wifeName.trim()].filter(Boolean).join(' e ') : '');
     setSaving(false);
     if (isLast) {
       await finish();
     } else {
       setStep((s) => s + 1);
     }
+  }
+
+  function responder(texto: string) {
+    setRespostas((r) => ({ ...r, [step]: texto }));
+  }
+
+  function pular() {
+    setError('');
+    responder('');
+    setStep((s) => s + 1);
   }
 
   function back() {
@@ -133,17 +146,11 @@ export default function SetupWizard() {
     'Quanto cai na tua conta por mês, já com os descontos?',
     'E qual cartão de crédito tu usa?',
     'Última: como vocês se chamam? Assim dá pra saber quem gastou o quê.',
-    'Pronto, tá salvo. Se quiser que as compras cheguem sozinhas, conecta o banco em Configuração. É lá que liga o WhatsApp também.',
-  ];
-  const respostas = [
-    '',
-    salary.trim() ? formatar(salary) : 'Pulei',
-    cardName.trim() || 'Pulei',
-    [husbandName.trim(), wifeName.trim()].filter(Boolean).join(' e ') || 'Pulei',
+    `${Object.values(respostas).some(Boolean) ? 'Pronto, tá salvo.' : 'Tranquilo, dá pra pôr tudo depois.'} Se quiser que as compras cheguem sozinhas, conecta o banco em Configuração. É lá que liga o WhatsApp também.`,
   ];
 
   return (
-    <div className="fixed inset-0 z-50 !m-0 flex flex-col bg-paper pt-topo pb-base" role="dialog" aria-modal="true" aria-label="Primeira configuração">
+    <div className="fixed inset-0 z-50 !m-0 px-lados flex flex-col bg-paper pt-topo pb-base" role="dialog" aria-modal="true" aria-label="Primeira configuração">
       <header className="flex items-center justify-between px-5 py-5 md:px-14">
         <Brand />
         {!isLast && <button type="button" onClick={finish} className="font-semibold">Pular tudo</button>}
@@ -167,7 +174,7 @@ export default function SetupWizard() {
                 )}
               </div>
               {i > 0 && i < step && (
-                <div className="flex justify-end"><span className="balao balao-ele balao-dir font-medium">{respostas[i]}</span></div>
+                <div className="flex justify-end"><span className="balao balao-ele balao-dir font-medium">{respostas[i] || 'Pulei'}</span></div>
               )}
             </div>
           ))}
@@ -186,7 +193,7 @@ export default function SetupWizard() {
         <div className="mt-4 flex items-center justify-between gap-3">
           <span className="flex gap-4">
             {step > 0 && !isLast && <button type="button" onClick={back} className="link">Voltar</button>}
-            {step > 0 && !isLast && <button type="button" onClick={() => { setError(''); setStep((s) => s + 1); }} disabled={saving} className="link">Pular esta</button>}
+            {step > 0 && !isLast && <button type="button" onClick={pular} disabled={saving} className="link">Pular esta</button>}
           </span>
           <button type="submit" disabled={saving} className="btn btn-ink">
             {saving ? 'Salvando' : isLast ? 'Abrir a conversa' : step === 0 ? 'Bora' : 'Continuar'}

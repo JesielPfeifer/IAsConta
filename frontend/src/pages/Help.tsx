@@ -10,7 +10,7 @@ const PRIMEIROS_PASSOS = [
   { to: '/setup', title: 'Conecta o banco', text: 'As compras e as faturas passam a vir sozinhas.' },
   { to: '/salary', title: 'Põe os salários', text: 'O teu e o da outra pessoa, já com os descontos.' },
   { to: '/bills', title: 'Vê o que falta pagar', text: 'As contas do mês, com a fatura do cartão junto.' },
-  { to: '/', title: 'Confere se sobrou', text: 'O resumo mostra o que entrou, o que saiu e a diferença.' },
+  { to: '/mes', title: 'Confere se sobrou', text: 'O resumo mostra o que entrou, o que saiu e a diferença.' },
 ];
 
 function Topic({ id, title, children }: { id: string; title: string; children: ReactNode }) {

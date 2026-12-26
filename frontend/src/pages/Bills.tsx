@@ -366,9 +366,10 @@ const filteredBills = bills.filter((b) => {
                   return (
                     <tr key={b.id}>
                       <td colSpan={8}>
-                        <div
+                        <form
                           className="flex flex-wrap items-end gap-3 py-2"
-                          onKeyDown={(e) => { if (e.key === 'Enter') handleBillSave(b.id); if (e.key === 'Escape') setEditingBill(null); }}
+                          onSubmit={(e) => { e.preventDefault(); handleBillSave(b.id); }}
+                          onKeyDown={(e) => { if (e.key === 'Escape') setEditingBill(null); }}
                         >
                           <Field label="Conta">
                             <input type="text" value={editingBill.name} onChange={(e) => setEditingBill({ ...editingBill, name: e.target.value })} autoFocus className="input" />
@@ -385,9 +386,9 @@ const filteredBills = bills.filter((b) => {
                           <Field label="Valor (R$)">
                             <input type="number" step="0.01" min="0.01" value={editingBill.amount} onChange={(e) => setEditingBill({ ...editingBill, amount: e.target.value })} className="input" />
                           </Field>
-                          <button type="button" onClick={() => handleBillSave(b.id)} className="btn btn-ink">Salvar</button>
+                          <button type="submit" className="btn btn-ink">Salvar</button>
                           <button type="button" onClick={() => setEditingBill(null)} className="btn">Cancelar</button>
-                        </div>
+                        </form>
                       </td>
                     </tr>
                   );
@@ -407,6 +408,7 @@ const filteredBills = bills.filter((b) => {
                         {b.isPaid && <span>{dayjs(b.dueDate).format('DD/MM')}</span>}
                         {status}
                       </span>
+                      <button type="button" onClick={() => openBillEdit(b)} className="link mt-1.5 text-[14.5px] sm:hidden" aria-label={`Editar ${b.name}`}>Editar</button>
                     </td>
                     <td className={`hidden sm:table-cell ${isOverdue ? 'font-semibold text-due' : 'text-ink-2'}`}>{dayjs(b.dueDate).format('DD/MM')}</td>
                     <td className="hidden lg:table-cell text-ink-2"><Quem p={b.person} size={26} nome /></td>

@@ -5,7 +5,7 @@ import { authMiddleware } from "../middleware/auth.js";
 import { getSetting } from "../services/settings.js";
 import { logger } from "../../lib/logger.js";
 import { brl } from "../../lib/money.js";
-import { lerLancamento } from "../../lib/lancamento.js";
+import { contaRepetida, lerLancamento } from "../../lib/lancamento.js";
 import { findOrCreateCategory } from "./transactions.js";
 
 const router = Router();
@@ -196,17 +196,13 @@ async function anotar(user: { id: string; name: string }, mensagem: string): Pro
   const l = leitura.lancamento;
 
   // Conta que já está na lista não pode entrar de novo como gasto: somaria duas vezes.
-  if (l.tipo === "EXPENSE" && /^\s*(?:eu\s+|a gente\s+|n[oó]s\s+)?pag/i.test(mensagem)) {
+  if (l.tipo === "EXPENSE") {
     const [ano, mes] = hoje.split("-").map(Number);
     const abertas = await prisma.bill.findMany({
       where: { userId: user.id, isPaid: false, dueDate: { lt: new Date(Date.UTC(ano, mes + 1, 1)) } },
       orderBy: { dueDate: "asc" },
     });
-    const palavras = semAcento(l.descricao).match(/[a-z]{3,}/g) ?? ([] as string[]);
-    const conta = abertas.find((b) => {
-      const nome = semAcento(b.name).match(/[a-z]{3,}/g) ?? ([] as string[]);
-      return palavras.some((p) => p !== "conta" && nome.includes(p));
-    });
+    const conta = contaRepetida(mensagem, l.valor, abertas);
     if (conta) {
       return {
         created: false,

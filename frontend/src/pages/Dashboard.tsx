@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useDashboard } from '../hooks/useDashboard';
 import { useTransactions } from '../hooks/useTransactions';
 import { Link } from 'react-router-dom';
@@ -122,8 +123,7 @@ export default function Dashboard() {
     loadBalances();
   }, []);
 
-  useEffect(() => {
-    const loadExtras = async () => {
+  const loadExtras = useCallback(async () => {
       try {
         setEndingInstError(false);
         const [billsData, incomeData, endingData] = await Promise.all([
@@ -146,9 +146,9 @@ export default function Dashboard() {
       } finally {
         setLoadingExtras(false);
       }
-    };
-    loadExtras();
   }, [month]);
+  // Também depois de salvar um lançamento, senão "Entrou" muda e "De onde veio" não.
+  useAutoRefresh(loadExtras, [month]);
   const now = dayjs(month + '-01');
   const monthStart = now.startOf('month');
   const monthEnd = now.endOf('month');

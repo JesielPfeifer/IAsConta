@@ -17,8 +17,9 @@ const SUGESTAO: Record<string, string> = {
 };
 
 /** Contas em aberto e com quem estão. */
-export function Combinado({ contas }: { contas: ContaAberta[] }) {
+export function Combinado({ contas, erro = false }: { contas: ContaAberta[]; erro?: boolean }) {
   const pessoas = usePessoas();
+  if (contas.length === 0 && erro) return <p className="text-ink-2">Não deu pra buscar as contas agora.</p>;
   if (contas.length === 0) return <p className="text-ink-2">Nada pra pagar por enquanto.</p>;
   return (
     <ul className="space-y-4">
@@ -43,7 +44,7 @@ export function Combinado({ contas }: { contas: ContaAberta[] }) {
 export default function Lateral() {
   const { pathname } = useLocation();
   const { nomeOutro } = usePessoas();
-  const { contas, pronto } = useCombinado();
+  const { contas, pronto, erro } = useCombinado();
   const { falas, enviar, pensando } = useChat();
   const fim = useRef<HTMLDivElement>(null);
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [falas, pensando]);
@@ -57,7 +58,7 @@ export default function Lateral() {
       </div>
       <div className="border-b border-line px-7 py-5">
         <h2 className="mb-3 text-[15px] font-semibold text-ink-2">Combinado</h2>
-        {pronto && <Combinado contas={contas} />}
+        {pronto && <Combinado contas={contas} erro={erro} />}
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pt-5">
         <div className="mt-auto">

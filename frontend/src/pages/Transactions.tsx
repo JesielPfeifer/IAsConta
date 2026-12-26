@@ -150,10 +150,9 @@ export default function Transactions() {
   }, [filtered]);
 
   const groupTxs = (key: string): Transaction[] => {
-    if (!filtered.length) return [];
     if (key.startsWith('cc-')) {
       const id = key.slice(3);
-      const found = cardCycles.find((cc) => (cc.id || cc.paymentMethod || '') === id);
+      const found = ciclos.find((cc) => (cc.id || cc.paymentMethod || '') === id);
       const listCC: any[] = found ? (found.txs || []) : [];
       return listCC.slice().sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }
@@ -192,9 +191,10 @@ export default function Transactions() {
     setShowForm(true);
   }
 
-  function handleSave(data: Omit<Transaction, 'id' | 'categoryName'>) {
-    if (editing) update(editing.id, data);
-    else create(data);
+  // Espera salvar para fechar: se a API recusar, o erro aparece no formulário.
+  async function handleSave(data: Omit<Transaction, 'id' | 'categoryName'>) {
+    if (editing) await update(editing.id, data);
+    else await create(data);
     setShowForm(false);
     setEditing(null);
   }
@@ -289,9 +289,27 @@ export default function Transactions() {
     setExpandedGroups(new Set(isOpen ? [] : [key]));
   }
 
+  // Com busca ou filtro, o cartão mostra (e soma) só as compras que combinam.
+  const filtrando = Boolean(search || person || type || paymentMethod || categoryId);
+  const ciclos = useMemo(() => {
+    if (!filtrando) return cardCycles;
+    const q = search.toLowerCase();
+    return cardCycles
+      .map((c) => {
+        const txs = (c.txs || []).filter((t: any) =>
+          (!q || (t.description || '').toLowerCase().includes(q) || (t.categoryName || t.category?.name || '').toLowerCase().includes(q)) &&
+          (!person || t.person === person) &&
+          (!type || t.type === type) &&
+          (!paymentMethod || (t.paymentMethod || c.paymentMethod) === paymentMethod) &&
+          (!categoryId || t.categoryId === categoryId));
+        return { ...c, txs, total: txs.reduce((soma: number, t: any) => soma + Math.abs(t.amount), 0) };
+      })
+      .filter((c) => c.txs.length > 0);
+  }, [cardCycles, filtrando, search, person, type, paymentMethod, categoryId]);
+
   // Uma linha por cartão, forma de pagamento, receitas e o que ficou sem forma.
   const groups: { key: string; name: string; note: string; total: number; className?: string }[] = [
-    ...cardCycles.map((c) => {
+    ...ciclos.map((c) => {
       const periodo = c.invoiceMonth
         ? `fatura de ${nomeDoMes(c.invoiceMonth, false)}`
         : c.start && c.end
@@ -560,7 +578,7 @@ function TxTable({ rows, selected, onSelect, onToggleCounted, onEdit, onDelete, 
                     aria-pressed={t.isCounted !== false}
                     title={t.isCounted === false ? 'Voltar a somar nos totais' : 'Tirar da soma dos totais'}
                     aria-label={t.isCounted === false ? `Somar ${t.description}` : `Não somar ${t.description}`}
-                    className="icon-btn !hidden lg:!inline-flex"
+                    className="icon-btn"
                   >
                     {t.isCounted === false ? <Plus className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
                   </button>

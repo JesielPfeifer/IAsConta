@@ -243,9 +243,9 @@ export default function Setup() {
           </div>
         )}
 
-        {!qrLoading && !qrError && !connected && !qrcode && waStatus.exists && (
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={fetchQR} className="btn btn-ink">Conectar de novo</button>
+        {!connected && waStatus.exists && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 first:mt-0">
+            {!qrLoading && !qrError && !qrcode && <button type="button" onClick={fetchQR} className="btn btn-ink">Conectar de novo</button>}
             <button type="button" onClick={handleUnlink} className="btn btn-due">Desvincular</button>
           </div>
         )}

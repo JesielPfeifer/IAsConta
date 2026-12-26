@@ -78,7 +78,15 @@ export default function Conversa() {
   );
   const atrasadas = contas.filter((b) => quandoVence(b.dueDate).urgencia === 'atrasada');
 
-  useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [recentes, atrasadas.length, falas, pensando]);
+  // Dado novo só rola a tela de quem já estava no fim: quem subiu pra ler fica onde está.
+  const noFim = useRef(true);
+  useEffect(() => {
+    if (noFim.current) fim.current?.scrollIntoView({ block: 'end' });
+  }, [recentes, atrasadas.length]);
+  // Conversar com o app sempre leva pro fim.
+  useEffect(() => {
+    if (falas.length > 0) fim.current?.scrollIntoView({ block: 'end' });
+  }, [falas, pensando]);
 
   async function fazer(id: string, acao: () => Promise<unknown>) {
     setOcupada(id);
@@ -109,7 +117,13 @@ export default function Conversa() {
           <span className="text-ink-2">{nomeDoMes(mes, false)}</span>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 md:px-14">
+        <div
+          className="min-h-0 flex-1 overflow-y-auto px-4 md:px-14"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            noFim.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          }}
+        >
           <div className="mx-auto flex min-h-full max-w-[920px] flex-col justify-end gap-3 py-6">
             {loading && transactions.length === 0 ? <Loading /> : recentes.length === 0 ? (
               <Balao app larga>
