@@ -51,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     authChangedRef.current = true;
     setUser(data.user);
-    navigate('/');
+    navigate('/conversa');
   }, [navigate]);
 
   const register = useCallback(async (email: string, password: string, name: string, salary?: number) => {
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     authChangedRef.current = true;
     setUser(data.user);
-    navigate('/');
+    navigate('/conversa');
   }, [navigate]);
 
   const logout = useCallback(async () => {

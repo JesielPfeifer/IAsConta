@@ -165,7 +165,7 @@ REGRAS CRITICAS:
 - NAO invente numeros, datas ou valores
 - Se um dado nao estiver no contexto, diga exatamente "Nao tenho essa informacao"
 - Responda SEMPRE em portugues do Brasil
-- Valores monetarios: use R$ com virgula decimal (R$1.500,00)
+- Valores monetarios: use R$ com ponto de milhar e virgula decimal (R$ 1.500,00)
 - Maximo 250 caracteres por resposta
 - Seja direto e objetivo`
       },

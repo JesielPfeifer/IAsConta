@@ -4,6 +4,7 @@ import { callApi } from '../client.js';
 import { PrismaClient } from '@prisma/client';
 import { handleFinancialCommand } from './commands.js';
 import { setPendingState, getPendingState, clearPendingState } from './conversation.js';
+import { brl } from '../../lib/money.js';
 
 export type { ParsedTransaction } from './regex.js';
 
@@ -36,9 +37,9 @@ function monthLabel(key: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-// Sufixo "🗓️ Mês: *X*" para as mensagens finais quando o mês foi escolhido.
+// Sufixo "Mês: *X*" para as mensagens finais quando o mês foi escolhido.
 function monthRecap(key?: string | null): string {
-  return key ? `\n🗓️ Mês: *${monthLabel(key)}*` : '';
+  return key ? `\nMês: *${monthLabel(key)}*` : '';
 }
 
 // Resposta da pergunta do mês: define a competência ou pula.
@@ -94,53 +95,42 @@ function formatConfirmation(parsed: ParsedTransaction): string {
   const isIncome = parsed.transaction_type === 'income';
   const typeLabel = isIncome ? 'Receita' : 'Despesa';
   const amountStr = parsed.amount != null
-    ? `R$ ${parsed.amount.toFixed(2).replace('.', ',')}`
+    ? `${brl(parsed.amount)}`
     : '';
 
-  let msg = `✅ *Registrado!*\n\n`;
-  msg += `📌 *Tipo:* ${typeLabel}\n`;
-  msg += `💰 *Valor:* ${amountStr}\n`;
-  
-  if (parsed.description) {
-    msg += `📝 *Descrição:* ${parsed.description.charAt(0).toUpperCase() + parsed.description.slice(1)}\n`;
-  }
-  
-  if (parsed.category && !/outros/i.test(parsed.category)) {
-    msg += `📂 *Categoria:* ${parsed.category}\n`;
-  }
-  
-  if (parsed.is_shared) {
-    msg += `👥 *Pessoa:* Casal\n`;
-  } else if (parsed.person === 'husband') {
-    msg += `👨 *Pessoa:* Marido\n`;
-  } else if (parsed.person === 'wife') {
-    msg += `👩 *Pessoa:* Esposa\n`;
-  }
-  
-  if (parsed.paymentMethod) {
-    const methodLabels: Record<string, string> = {
-      'NUBANK': 'Nubank 💳',
-      'CAIXA': 'Caixa 🏦',
-      'DEBITO': 'Debito 🏧',
-    };
-    msg += `💳 *Pagamento:* ${methodLabels[parsed.paymentMethod] || parsed.paymentMethod}\n`;
-  }
-  
-  if (parsed.installments && parsed.installments.total > 1) {
-    msg += `🔢 *Parcela:* ${parsed.installments.current}/${parsed.installments.total}\n`;
-  }
-  
-  if (parsed.due_date) {
-    msg += `📅 *Data:* ${parsed.due_date.split('-').reverse().join('/')}\n`;
-  }
+  // Uma linha com o que foi lançado e outra com os detalhes, sem rótulo para cada campo.
+  const what = parsed.description
+    ? parsed.description.charAt(0).toUpperCase() + parsed.description.slice(1)
+    : typeLabel;
+  const person = parsed.is_shared
+    ? 'casal'
+    : parsed.person === 'husband'
+      ? 'marido'
+      : parsed.person === 'wife'
+        ? 'esposa'
+        : '';
+  const methodLabels: Record<string, string> = { NUBANK: 'Nubank', CAIXA: 'Caixa', DEBITO: 'Débito' };
+  const details = [
+    typeLabel.toLowerCase(),
+    parsed.category && !/outros/i.test(parsed.category) ? parsed.category : '',
+    person,
+    parsed.paymentMethod ? methodLabels[parsed.paymentMethod] || parsed.paymentMethod : '',
+    parsed.installments && parsed.installments.total > 1
+      ? `parcela ${parsed.installments.current} de ${parsed.installments.total}`
+      : '',
+    parsed.due_date ? parsed.due_date.split('-').reverse().join('/') : '',
+  ].filter(Boolean).join(', ');
+
+  let msg = `Anotei: *${what}*${amountStr ? `, *${amountStr}*` : ''}\n`;
+  msg += `${details.charAt(0).toUpperCase() + details.slice(1)}\n`;
   
   // Próximas perguntas do fluxo: conta fixa → mês (só despesa) → parcelas.
   const askMonth = !isIncome;
   const detectedInstallments =
     parsed.installments && parsed.installments.total > 1 ? parsed.installments : null;
 
-  msg += `\n━━━━━━━━━━━━━━\n`;
-  msg += `🤔 *Perguntas rápidas:*\n`;
+  msg += `\n`;
+  msg += `*Perguntas rápidas:*\n`;
   msg += `• É uma *conta fixa*? Responda _sim_ ou _nao_\n`;
 
   if (askMonth) {
@@ -151,11 +141,11 @@ function formatConfirmation(parsed: ParsedTransaction): string {
   if (!detectedInstallments) {
     msg += `• Foi *parcelado*? Responda _sim_ ou _nao_\n`;
   } else {
-    msg += `• Parcelado em *${detectedInstallments.total}x* detectado! ✓\n`;
+    msg += `• Parcelado em *${detectedInstallments.total}x*, como você disse.\n`;
   }
 
   // Como responder — alinhado com a máquina de estados em processMessage.
-  msg += `\n💡 *Como responder:*\n`;
+  msg += `\n*Como responder:*\n`;
   if (askMonth && !detectedInstallments) {
     msg += `• Uma por vez: _sim_, depois o mês (_atual_, _mes que vem_ ou o mês direto), depois _nao_\n`;
     msg += `• Tudo junto, na ordem: _sim, atual, nao_ (conta fixa · mês · parcelado)\n`;
@@ -366,7 +356,7 @@ export async function processMessage(
             clearPendingState(senderInfo.senderId);
             return {
               success: true,
-              message: `✅ *${batchCount} contas* em *${monthLabel(monthAnswer.ref)}*${pending.isFixed ? ' · conta fixa' : ''}.${monthRecap(monthAnswer.ref)}`,
+              message: `*${batchCount} contas* em *${monthLabel(monthAnswer.ref)}*${pending.isFixed ? ' · conta fixa' : ''}.${monthRecap(monthAnswer.ref)}`,
             };
           }
           pending.question = 'parcelas';
@@ -396,35 +386,35 @@ export async function processMessage(
               totalInstallments: total, currentInstallment: 1, userId: pending.userId,
             }, 'PUT').catch(() => {});
             clearPendingState(senderInfo.senderId);
-            return { success: true, message: `✅ Marcado como *${total}x parcelado*!${monthRecap(pending.referenceMonth)}` };
+            return { success: true, message: `Marquei em *${total}x*.${monthRecap(pending.referenceMonth)}` };
           }
         }
         if (/^(sim|s|yes|y)$/i.test(answer)) {
-          return { success: true, message: '❓ Quantas parcelas? Digite um número (ex: 3) ou _nao_ para a vista.' };
+          return { success: true, message: 'Quantas parcelas? Digite um número (ex: 3) ou _nao_ para à vista.' };
         }
         if (/^(n[ãa]o|nao|n|nop|negativo)$/i.test(answer)) {
           clearPendingState(senderInfo.senderId);
-          return { success: true, message: `👍 Ok! Pagamento à vista.${monthRecap(pending.referenceMonth)}` };
+          return { success: true, message: `Ok! Pagamento à vista.${monthRecap(pending.referenceMonth)}` };
         }
       }
     }
 
     // Ainda falta responder alguma pergunta: envia a próxima da fila.
     if (pending.question === 'mes') {
-      const prefix = pending.isFixed ? '✅ Conta fixa!\n\n' : '';
+      const prefix = pending.isFixed ? 'Conta fixa!\n\n' : '';
       return {
         success: true,
-        message: `${prefix}🗓️ É do *mês atual* (${monthLabel(monthKey(0))}) ou do *mês que vem* (${monthLabel(monthKey(1))})? Responda _atual_, _mes que vem_ ou o mês direto (ex.: ${monthAnswerHint()}).`,
+        message: `${prefix}É do *mês atual* (${monthLabel(monthKey(0))}) ou do *mês que vem* (${monthLabel(monthKey(1))})? Responda _atual_, _mes que vem_ ou o mês direto (ex.: ${monthAnswerHint()}).`,
       };
     }
     if (pending.question === 'parcelas') {
       const marks: string[] = [];
       if (pending.isFixed) marks.push('Conta fixa');
       if (pending.referenceMonth) marks.push(`Mês: *${monthLabel(pending.referenceMonth)}*`);
-      const prefix = marks.length > 0 ? `✅ ${marks.join(' · ')}\n\n` : '';
+      const prefix = marks.length > 0 ? `${marks.join(' · ')}\n\n` : '';
       return {
         success: true,
-        message: `${prefix}❓ Quantas parcelas? Digite um número (ex: 3) ou _nao_ para a vista.`,
+        message: `${prefix}Quantas parcelas? Digite um número (ex: 3) ou _nao_ para à vista.`,
       };
     }
     return { success: true, message: '' };
@@ -452,33 +442,33 @@ export async function processMessage(
       // Respostas diretas para perguntas factuais (sem Groq)
       if (/salario.*(casal|total|soma|juntos|familia)/i.test(lower) || /(casal|total|soma|juntos|familia).*salario/i.test(lower)) {
         if (totalSalary > 0) {
-          return { success: true, message: `O salario total do casal e de R$${totalSalary.toFixed(2).replace('.', ',')}.` };
+          return { success: true, message: `O salário total do casal é de ${brl(totalSalary)}.` };
         }
       }
 
       if (/salario.*(marido|esposo|homem)/i.test(lower) || /(marido|esposo|homem).*salario/i.test(lower)) {
         if (husbandSalary > 0) {
-          return { success: true, message: `O salario do marido e de R$${husbandSalary.toFixed(2).replace('.', ',')}.` };
+          return { success: true, message: `O salário do marido é de ${brl(husbandSalary)}.` };
         }
       }
 
       if (/salario.*(esposa|mulher|duda)/i.test(lower) || /(esposa|mulher|duda).*salario/i.test(lower)) {
         if (wifeSalary > 0) {
-          return { success: true, message: `O salario da esposa e de R$${wifeSalary.toFixed(2).replace('.', ',')}.` };
+          return { success: true, message: `O salário da esposa é de ${brl(wifeSalary)}.` };
         }
       }
 
       if (/sal[aá]rio\b/i.test(lower) && !/saldo/i.test(lower)) {
         if (husbandSalary > 0 && wifeSalary > 0) {
-          return { success: true, message: `Marido: R$${husbandSalary.toFixed(2).replace('.', ',')}\nEsposa: R$${wifeSalary.toFixed(2).replace('.', ',')}\nTotal: R$${totalSalary.toFixed(2).replace('.', ',')}` };
+          return { success: true, message: `Marido: ${brl(husbandSalary)}\nEsposa: ${brl(wifeSalary)}\nTotal: ${brl(totalSalary)}` };
         }
         if (husbandSalary > 0) {
-          return { success: true, message: `Salario: R$${husbandSalary.toFixed(2).replace('.', ',')}.` };
+          return { success: true, message: `Salário: ${brl(husbandSalary)}.` };
         }
       }
 
       // Consultas complexas: usa Groq com dados reais
-      const context = `DADOS OFICIAIS (use apenas estes numeros, nao invente):\nSalario Marido: R$${husbandSalary.toFixed(2)}\nSalario Esposa: R$${wifeSalary.toFixed(2)}\nTotal Casal: R$${totalSalary.toFixed(2)}\nReceitas: R$${summary?.totalIncome?.toFixed(2) || '0'}\nDespesas: R$${summary?.totalExpense?.toFixed(2) || '0'}\nSaldo: R$${balance.toFixed(2)}\nGasto Marido: R$${husbandExpense.toFixed(2)}\nGasto Esposa: R$${wifeExpense.toFixed(2)}`;
+      const context = `DADOS OFICIAIS (use apenas estes numeros, nao invente):\nSalario Marido: ${brl(husbandSalary)}\nSalario Esposa: ${brl(wifeSalary)}\nTotal Casal: ${brl(totalSalary)}\nReceitas: ${brl(summary?.totalIncome)}\nDespesas: ${brl(summary?.totalExpense)}\nSaldo: ${brl(balance)}\nGasto Marido: ${brl(husbandExpense)}\nGasto Esposa: ${brl(wifeExpense)}`;
 
       const groqResponse = await chatWithGroq(text, context, botUserId);
       if (groqResponse) {
@@ -486,17 +476,17 @@ export async function processMessage(
       }
 
       // Fallback with real data
-      let msg = `💰 *Resumo do Mes*\n\n`;
+      let msg = `*Resumo do mês*\n\n`;
       if (husbandSalary > 0) {
-        msg += `👨 *Marido*\nSalario: R$${husbandSalary.toFixed(2).replace('.', ',')}\nGastos: R$${husbandExpense.toFixed(2).replace('.', ',')}\nSaldo: R$${husbandBalance.toFixed(2).replace('.', ',')}\n\n`;
+        msg += `*Marido*\nSalário: ${brl(husbandSalary)}\nGastos: ${brl(husbandExpense)}\nSaldo: ${brl(husbandBalance)}\n\n`;
       }
       if (wifeSalary > 0) {
-        msg += `👩 *Esposa*\nSalario: R$${wifeSalary.toFixed(2).replace('.', ',')}\nGastos: R$${wifeExpense.toFixed(2).replace('.', ',')}\nSaldo: R$${wifeBalance.toFixed(2).replace('.', ',')}\n\n`;
+        msg += `*Esposa*\nSalário: ${brl(wifeSalary)}\nGastos: ${brl(wifeExpense)}\nSaldo: ${brl(wifeBalance)}\n\n`;
       }
       if (byCategory.length > 0) {
-        msg += `📂 *Por Categoria*\n`;
+        msg += `*Por categoria*\n`;
         for (const cat of byCategory) {
-          msg += `${cat.category}: R$${cat.total.toFixed(2).replace('.', ',')}\n`;
+          msg += `${cat.category}: ${brl(cat.total)}\n`;
         }
       }
       return { success: true, message: msg };
@@ -568,7 +558,7 @@ export async function processMessage(
           currentInstallment: installments?.current ?? 1,
         });
 
-        const amountStr = amount ? ` de R$${amount.toFixed(2).replace('.', ',')}` : '';
+        const amountStr = amount ? ` de ${brl(amount)}` : '';
         const dayStr = dueDay ? ` dia ${dueDay}` : '';
         const instStr = installments && installments.total > 1
           ? ` (${installments.total}x)`
@@ -625,13 +615,13 @@ export async function processMessage(
         if (created?.id) createdIds.push(created.id);
 
         const amountDisplay = parsed.amount != null
-          ? `R$${parsed.amount.toFixed(2).replace('.', ',')}`
+          ? `${brl(parsed.amount)}`
           : '';
         successCount++;
-        results.push(`✓ ${parsed.description} - ${amountDisplay}`);
+        results.push(`${parsed.description} - ${amountDisplay}`);
       } catch (err) {
         console.error('[nlp] Failed to process line:', line, err);
-        results.push(`✗ ${line.trim()} (erro)`);
+        results.push(`${line.trim()} (erro)`);
       }
     }
 
@@ -654,11 +644,11 @@ export async function processMessage(
       }
       const plural = quantity > 1;
       const questions = canAsk
-        ? `\n\n━━━━━━━━━━━━━━\n` +
-          `🤔 *Perguntas rápidas* (valem para ${plural ? `as ${quantity} compras` : 'o lançamento'}):\n` +
+        ? `\n\n` +
+          `*Perguntas rápidas* (valem para ${plural ? `as ${quantity} compras` : 'o lançamento'}):\n` +
           `• ${plural ? 'São' : 'É uma'} *conta fixa*? Responda _sim_ ou _nao_\n` +
           `• É do *mês atual* (${monthLabel(monthKey(0))}) ou do *mês que vem* (${monthLabel(monthKey(1))})? Responda _atual_, _mes que vem_ ou o mês direto\n\n` +
-          `💡 Pode responder tudo junto: _sim, mes que vem_`
+          `Pode responder tudo junto: _sim, mes que vem_`
         : '';
       return {
         success: true,
@@ -818,33 +808,33 @@ function buildFinancialContext(
 
   if (summary) {
     ctx += `Resumo do mes:\n`;
-    ctx += `- Receitas: R$${summary.totalIncome?.toFixed(2) || '0.00'}\n`;
-    ctx += `- Despesas: R$${summary.totalExpense?.toFixed(2) || '0.00'}\n`;
-    ctx += `- Saldo: R$${summary.balance?.toFixed(2) || '0.00'}\n`;
+    ctx += `- Receitas: ${brl(summary.totalIncome)}\n`;
+    ctx += `- Despesas: ${brl(summary.totalExpense)}\n`;
+    ctx += `- Saldo: ${brl(summary.balance)}\n`;
     const h = summary.byPerson?.husband;
     const w = summary.byPerson?.wife;
-    if (h) ctx += `- Marido: recebeu R$${h.income?.toFixed(2) || '0.00'}, gastou R$${h.expense?.toFixed(2) || '0.00'}\n`;
-    if (w) ctx += `- Esposa: recebeu R$${w.income?.toFixed(2) || '0.00'}, gastou R$${w.expense?.toFixed(2) || '0.00'}\n`;
+    if (h) ctx += `- Marido: recebeu ${brl(h.income)}, gastou ${brl(h.expense)}\n`;
+    if (w) ctx += `- Esposa: recebeu ${brl(w.income)}, gastou ${brl(w.expense)}\n`;
   }
 
   if (percentage) {
     const hp = percentage.husband;
     const wp = percentage.wife;
-    if (hp) ctx += `- Salario Marido: R$${hp.salary?.toFixed(2) || '0.00'}\n`;
-    if (wp) ctx += `- Salario Esposa: R$${wp.salary?.toFixed(2) || '0.00'}\n`;
+    if (hp) ctx += `- Salario Marido: ${brl(hp.salary)}\n`;
+    if (wp) ctx += `- Salario Esposa: ${brl(wp.salary)}\n`;
   }
 
   if (byCategory.length > 0) {
     ctx += `\nGastos por categoria:\n`;
     for (const c of byCategory.slice(0, 8)) {
-      ctx += `- ${c.category}: R$${c.total.toFixed(2)}\n`;
+      ctx += `- ${c.category}: ${brl(c.total)}\n`;
     }
   }
 
   if (last7Days.length > 0) {
     ctx += `\nUltimos 7 dias (${last7Days.length} transacoes):\n`;
     for (const tx of last7Days.slice(0, 10)) {
-      ctx += `- ${tx.date}: ${tx.description} - R$${tx.amount.toFixed(2)} (${tx.type === 'INCOME' ? 'receita' : 'despesa'}, ${tx.category})\n`;
+      ctx += `- ${tx.date}: ${tx.description} - ${brl(tx.amount)} (${tx.type === 'INCOME' ? 'receita' : 'despesa'}, ${tx.category})\n`;
     }
   }
 

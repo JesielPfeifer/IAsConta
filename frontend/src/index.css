@@ -1,54 +1,545 @@
 @import "tailwindcss";
 
-/* ===== Mobile UX global ===== */
-
-/* Evita zoom automático do iOS ao focar inputs */
-@media (max-width: 767px) {
-  input, select, textarea {
-    font-size: 16px !important;
-  }
+/*
+ * Visual "Conversa" do IAsConta: gasto vira balão, e o resto fica quieto em volta.
+ *
+ * Cada cor tem um papel só:
+ *   tinta     ink, band            texto, ação principal, balão de quem é "C"
+ *   pêssego   ela, mark            balão da outra pessoa e onde você está no menu
+ *   coral     coral                andamento de meta e segunda série dos gráficos
+ *   terracota due                  só o que atrasou ou vai apagar
+ *   cinza     desk, line, ok       fundo quieto, linha e o que já foi pago
+ * Atraso e pago nunca aparecem sem palavra junto.
+ * Contraste: todo texto fica acima de 4,5:1 no fundo em que aparece.
+ */
+@theme {
+  --font-sans: 'Gabarito', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --color-ink: #20242a;
+  --color-ink-2: #5f656e;
+  --color-muted: #646a73;
+  --color-paper: #ffffff;
+  --color-desk: #f5f5f6;
+  --color-line: #e6e7ea;
+  --color-edge: #8d929b;
+  --color-band: #20242a;
+  --color-mark: #ffe3da;
+  --color-mark-soft: #fff0ea;
+  --color-ela: #ffb59d;
+  --color-coral: #ff8a65;
+  --color-warn: #8f2d0e;
+  --color-warn-soft: #fff0ea;
+  --color-warn-tag: #fff0ea;
+  --color-ok: #4d535c;
+  --color-ok-soft: #f0f1f3;
+  --color-paid: #20242a;
+  --color-paid-soft: #f0f1f3;
+  --color-due: #ad3410;
+  --color-due-solid: #c43f18;
+  --color-due-soft: #fff0ea;
+  --radius-balao: 22px;
 }
 
-/* Touch targets confortáveis em mobile */
-@media (max-width: 767px) {
-  button, [role="button"], a {
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.45;
+    overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
   }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  input[type='checkbox'] {
+    accent-color: var(--color-ink);
+    width: 16px;
+    height: 16px;
+  }
 }
 
-/* Safe area (iPhone com notch/barra inferior) */
-.pb-safe {
+@layer components {
+  /* ── Títulos ── */
+  .h-page {
+    font-size: clamp(24px, 2.4vw, 29px);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.012em;
+  }
+  .h-sheet {
+    font-size: 19px;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.005em;
+  }
+
+  /* ── Bloco: título, linha fina e conteúdo. Sem caixa em volta. ── */
+  .sheet-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding-bottom: 12px;
+  }
+  .strip {
+    padding: 12px 0;
+    border-top: 1px solid var(--color-line);
+  }
+
+  /* ── Cartão: só para o que precisa se separar do resto (janela, aviso, meta) ── */
+  .card {
+    background: var(--color-desk);
+    border-radius: 26px;
+    padding: 24px;
+  }
+  .dialog {
+    background: var(--color-paper);
+    border-radius: 28px;
+    box-shadow: 0 30px 80px -20px rgb(32 36 42 / 0.45);
+  }
+  .dialog-body {
+    padding: 4px 24px 24px;
+  }
+
+  /* ── Números do alto da tela: rótulo, valor e uma linha de apoio ── */
+  .cells {
+    display: grid;
+    gap: 20px 32px;
+  }
+  .cell {
+    min-width: 0;
+  }
+  .cell-label {
+    font-size: 15px;
+    color: var(--color-ink-2);
+  }
+
+  /* ── Dinheiro ── */
+  .money {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .figure {
+    font-weight: 700;
+    font-size: 27px;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+  .figure-lg {
+    font-size: clamp(32px, 3.4vw, 42px);
+    line-height: 1.05;
+  }
+
+  /* ── Botões ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 9px 20px;
+    border: 1.5px solid var(--color-edge);
+    border-radius: 99px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--color-desk);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+  }
+  .btn-ink {
+    border-color: var(--color-band);
+    background: var(--color-band);
+    color: #fff;
+  }
+  .btn-ink:hover:not(:disabled) {
+    background: #383e47;
+  }
+  .btn-due {
+    border-color: var(--color-due-solid);
+    color: var(--color-due);
+  }
+  .btn-due:hover:not(:disabled) {
+    background: var(--color-due-soft);
+  }
+  .btn-due-solid {
+    border-color: var(--color-due-solid);
+    background: var(--color-due-solid);
+    color: #fff;
+  }
+  .btn-due-solid:hover:not(:disabled) {
+    background: #a5320f;
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 6px 15px;
+    font-size: 14.5px;
+  }
+  .icon-btn {
+    display: inline-flex;
+    vertical-align: middle;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 99px;
+    color: var(--color-ink-2);
+  }
+  .icon-btn:hover {
+    background: var(--color-desk);
+    color: var(--color-ink);
+  }
+  .icon-btn-due:hover {
+    background: var(--color-due-soft);
+    color: var(--color-due);
+  }
+  .link {
+    color: var(--color-ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--color-coral);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+  .link:hover {
+    text-decoration-color: var(--color-ink);
+  }
+
+  /* ── Formulário ── */
+  .label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .input {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 16px;
+    border: 1.3px solid var(--color-edge);
+    border-radius: 16px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 16px;
+  }
+  select.input {
+    appearance: none;
+    padding-right: 38px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f656e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 13px center;
+    background-size: 17px;
+    background-repeat: no-repeat;
+  }
+  .input::placeholder {
+    color: var(--color-muted);
+  }
+  .input:focus {
+    border-color: var(--color-ink);
+    outline: 1.5px solid var(--color-ink);
+    outline-offset: -1px;
+  }
+  .help {
+    margin-top: 6px;
+    font-size: 14px;
+    color: var(--color-ink-2);
+  }
+
+  /* ── Abas: filtros curtos e escolhas de dois ou três ── */
+  .seg {
+    display: inline-flex;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 4px;
+    border-radius: 99px;
+    background: var(--color-desk);
+  }
+  .seg > * {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 16px;
+    border-radius: 99px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--color-ink-2);
+    white-space: nowrap;
+  }
+  .seg > *:hover {
+    color: var(--color-ink);
+  }
+  .seg > .on {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-weight: 600;
+    box-shadow: 0 0 0 1px var(--color-line), 0 1px 2px rgb(32 36 42 / 0.08);
+  }
+
+  /* ── Avisos ── */
+  .note {
+    border-radius: 20px;
+    background: var(--color-desk);
+    padding: 14px 20px;
+  }
+  .note-mark {
+    background: var(--color-warn-soft);
+    color: var(--color-warn);
+  }
+  .note-mark .btn {
+    color: var(--color-ink);
+  }
+  .note-mark .btn-ink {
+    color: #fff;
+  }
+  .note-paid {
+    background: var(--color-ok-soft);
+    color: var(--color-ink);
+  }
+  .note-due {
+    background: var(--color-due-soft);
+    color: var(--color-warn);
+  }
+
+  /* ── Situação ── */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 2px 12px;
+    border-radius: 99px;
+    background: var(--color-ok-soft);
+    color: var(--color-ok);
+    font-size: 14.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tag-due {
+    background: var(--color-due-solid);
+    color: #fff;
+  }
+  .tag-mark {
+    background: var(--color-warn-tag);
+    color: var(--color-warn);
+  }
+
+  /* ── Quem ── */
+  .quem {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 99px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .quem-ele {
+    background: var(--color-band);
+    color: #fff;
+  }
+  .quem-ela {
+    background: var(--color-ela);
+    color: var(--color-ink);
+  }
+  .quem-casa {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 1.6px var(--color-ink);
+  }
+
+  /* ── Balões ── */
+  .balao {
+    max-width: min(100%, 26rem);
+    padding: 12px 18px;
+    border-radius: var(--radius-balao);
+    overflow-wrap: anywhere;
+  }
+  .balao-ele {
+    background: var(--color-band);
+    color: #fff;
+  }
+  .balao-ela {
+    background: var(--color-mark);
+    color: var(--color-ink);
+  }
+  .balao-casa,
+  .balao-app {
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 1.4px var(--color-line);
+  }
+  .balao-esq {
+    border-bottom-left-radius: 6px;
+  }
+  .balao-dir {
+    border-bottom-right-radius: 6px;
+  }
+  .compor {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 54px;
+    padding: 5px 6px 5px 22px;
+    border-radius: 99px;
+    background: #f0f1f3;
+  }
+  .compor:focus-within {
+    box-shadow: inset 0 0 0 1.5px var(--color-ink);
+  }
+  .compor input {
+    min-width: 0;
+    flex: 1;
+    background: transparent;
+    font-size: 16px;
+    outline: none;
+  }
+  .compor input::placeholder {
+    color: var(--color-ink-2);
+  }
+  .enviar {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 99px;
+    background: var(--color-band);
+    color: #fff;
+  }
+  .enviar:disabled {
+    background: #6d737c;
+  }
+
+  /* ── Tabela ── */
+  .ledger {
+    width: 100%;
+  }
+  .ledger th {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--color-line);
+    color: var(--color-ink-2);
+    font-size: 14.5px;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .ledger td {
+    padding: 11px 10px;
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: middle;
+  }
+  .ledger th:first-child,
+  .ledger td:first-child {
+    padding-left: 2px;
+  }
+  .ledger th:last-child,
+  .ledger td:last-child {
+    padding-right: 2px;
+  }
+  .ledger tfoot td {
+    border-bottom: 0;
+    font-weight: 700;
+  }
+  .ledger .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* ── Menu ── */
+  .rail-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 72px;
+    padding: 11px 0 10px;
+    border-radius: 20px;
+    color: var(--color-ink-2);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+  .rail-link svg {
+    color: var(--color-ink);
+  }
+  .rail-link:hover {
+    background: #ebecee;
+  }
+  .rail-link-on,
+  .rail-link-on:hover {
+    background: var(--color-mark);
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+  .tab-link {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 9px 0 6px;
+    color: var(--color-ink-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+  .tab-link-on {
+    color: var(--color-ink);
+    font-weight: 700;
+  }
+}
+
+/* No celular os campos precisam de 16px para o iOS não dar zoom ao focar. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  .ledger th,
+  .ledger td {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+  .dialog-body {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+
+/* Instalado na tela de início não tem barra do navegador: respeita o recorte da câmera. */
+.pt-topo {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.pb-base {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-.mb-safe {
-  margin-bottom: env(safe-area-inset-bottom, 0px);
-}
 
-/* Botão de chat flutuante: não cobrir conteúdo em mobile */
-@media (max-width: 767px) {
-  .chatbot-fab {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px) !important;
-    right: 12px !important;
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
-  .chatbot-panel {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    max-height: 100% !important;
-    border-radius: 0 !important;
-  }
-}
-
-/* Scroll suave */
-html {
-  -webkit-text-size-adjust: 100%;
-}
-
-/* Garante legibilidade dos <option> nos dropdowns nativos (fundo escuro +
-   texto branco). Sem isso, em alguns navegadores o option herda o fundo
-   claro do select e o texto branco fica invisível. */
-select option {
-  background-color: #1f2937; /* gray-800 */
-  color: #ffffff;
 }

@@ -725,7 +725,7 @@ function normalizeString(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
-async function findOrCreateCategory(
+export async function findOrCreateCategory(
   name: string,
   userId: string
 ): Promise<string> {

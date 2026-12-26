@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Check, X, EyeOff, Compass } from 'lucide-react';
 
 /**
  * Onboarding interativo por página.
@@ -202,8 +201,8 @@ export function PageOnboarding({
         height: rect!.height + pad * 2,
         zIndex: 9998,
         pointerEvents: 'none',
-        boxShadow: '0 0 0 3px rgba(52, 211, 153, 0.85), 0 0 24px rgba(52, 211, 153, 0.45)',
-        borderRadius: 14,
+        boxShadow: '0 0 0 4px #ffb59d',
+        borderRadius: 18,
         transition: 'all 0.25s ease',
       }
     : {};
@@ -218,10 +217,10 @@ export function PageOnboarding({
   }
 
   return (
-    <div className="fixed inset-0" style={{ zIndex: 9997 }} role="dialog" aria-modal="true">
+    <div className="fixed inset-0 !m-0" style={{ zIndex: 9997 }} role="dialog" aria-modal="true">
       {/* Overlay escuro com furo no elemento alvo */}
       <div
-        className="absolute inset-0 bg-black/70 transition-all duration-200"
+        className="absolute inset-0 bg-ink/55"
         style={clipPath ? { clipPath } : undefined}
         onClick={finish}
       />
@@ -232,65 +231,20 @@ export function PageOnboarding({
       {/* Tooltip */}
       <div
         style={tipStyle}
-        className="rounded-2xl border border-emerald-500/30 bg-gray-900 shadow-2xl shadow-emerald-500/10 p-5"
+        className="dialog p-6"
       >
-        <div className="flex items-start gap-3">
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center shrink-0">
-            <Compass className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] uppercase tracking-wider text-emerald-400/80 font-medium">
-              Passo {index + 1} de {steps.length}
-            </p>
-            <h3 className="text-sm font-semibold text-white mt-0.5">{step.title}</h3>
-            <p className="text-sm text-gray-300 leading-relaxed mt-1.5">{step.description}</p>
-          </div>
-          <button
-            onClick={finish}
-            aria-label="Fechar tour"
-            className="p-1 rounded-lg text-gray-500 hover:text-white hover:bg-white/5 transition-colors shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 mt-4">
-          <button
-            onClick={() => {
-              markDone(pageKey);
-              setVisible(false);
-            }}
-            className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 px-2 py-1.5 rounded-lg hover:bg-white/5 transition-colors"
-          >
-            <EyeOff className="w-3.5 h-3.5" /> Não mostrar novamente
-          </button>
+        <h3 className="h-sheet">{step.title}</h3>
+        <p className="mt-1.5">{step.description}</p>
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <span className="text-sm text-ink-2">{index + 1} de {steps.length}</span>
           <div className="flex items-center gap-2">
-            {index > 0 && (
-              <button
-                onClick={prev}
-                className="flex items-center gap-1 px-3 py-2 rounded-xl text-sm text-gray-300 hover:text-white hover:bg-white/5 border border-white/10 transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" /> Anterior
-              </button>
+            {!isLast && (
+              <button type="button" onClick={finish} className="link px-1 text-sm">Pular</button>
             )}
-            <button
-              onClick={next}
-              className={`flex items-center gap-1 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
-                isLast
-                  ? 'bg-emerald-500 hover:bg-emerald-400 text-gray-950 shadow-lg shadow-emerald-500/20'
-                  : 'bg-white/[0.07] hover:bg-white/[0.12] text-white border border-white/10'
-              }`}
-            >
-              {isLast ? (
-                <>
-                  <Check className="w-4 h-4" /> Entendi
-                </>
-              ) : (
-                <>
-                  Próximo <ChevronRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+            {index > 0 && (
+              <button type="button" onClick={prev} className="btn btn-sm">Voltar</button>
+            )}
+            <button type="button" onClick={next} className="btn btn-ink btn-sm">{isLast ? 'Entendi' : 'Próximo'}</button>
           </div>
         </div>
       </div>

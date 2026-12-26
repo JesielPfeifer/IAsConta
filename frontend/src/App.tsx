@@ -3,6 +3,9 @@ import { useAuth } from './hooks/useAuth';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import SetupWizard from './components/SetupWizard';
+import Conversa from './pages/Conversa';
+import Mais from './pages/Mais';
+import { PessoasProvider } from './lib/pessoas';
 import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
 import Bills from './pages/Bills';
@@ -13,23 +16,24 @@ import Salary from './pages/Salary';
 import Setup from './pages/Setup';
 import Annual from './pages/Annual';
 import Help from './pages/Help';
+import { Loading } from './components/ui';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-400" />
+      <div className="flex h-dvh items-center justify-center">
+        <Loading />
       </div>
     );
   }
   if (!user) return <Navigate to="/login" replace />;
   return (
-    <>
+    <PessoasProvider>
       {children}
       {/* Wizard de setup inicial: aparece após o login para usuários sem configuração básica */}
       <SetupWizard />
-    </>
+    </PessoasProvider>
   );
 }
 
@@ -45,7 +49,11 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Dashboard />} />
+        {/* A raiz do site é a página inicial (nginx), então o app mora em /conversa. */}
+        <Route index element={<Navigate to="/conversa" replace />} />
+        <Route path="conversa" element={<Conversa />} />
+        <Route path="mes" element={<Dashboard />} />
+        <Route path="mais" element={<Mais />} />
         <Route path="transactions" element={<Transactions />} />
         <Route path="bills" element={<Bills />} />
         <Route path="income" element={<Income />} />

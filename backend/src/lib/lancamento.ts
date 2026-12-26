@@ -1,0 +1,137 @@
+import { extractCategory, extractPaymentMethod, isShared } from "../bot/nlp/regex.js";
+
+/**
+ * Entende um gasto ou entrada escrito na conversa: "gastei 50 no mercado",
+ * "paguei R$ 1.250,90 no conserto do carro ontem", "recebi 300 da Paula".
+ *
+ * É conservador de propósito: só aceita frase que começa com o verbo no passado
+ * e, quando o valor não está claro, pergunta em vez de chutar.
+ */
+export interface Lancamento {
+  tipo: "EXPENSE" | "INCOME";
+  valor: number;
+  descricao: string;
+  categoria: string | null;
+  /** true quando a frase fala do casal ("gastamos", "a gente"): vai no nome dos dois. */
+  dosDois: boolean;
+  /** Coisa da casa, mesmo que um só tenha pago. */
+  daCasa: boolean;
+  metodo: string | null;
+  /** "YYYY-MM-DD" */
+  data: string;
+}
+
+export type Leitura =
+  | { ok: true; lancamento: Lancamento }
+  | { ok: false; motivo: "valor" | "parcelado" };
+
+const VERBO = /^(?:eu\s+|a gente\s+|n[oó]s\s+)?(gastei|paguei|comprei|recebi|ganhei|gastou|pagou|comprou|recebeu|ganhou|gastamos|pagamos|compramos|recebemos|ganhamos)(?![\p{L}\d])/iu;
+const PERGUNTA = /\?|(?<![\p{L}])(quanto|quantos|quantas|qual|quais|por que|porque|ser[aá] que)(?![\p{L}])/iu;
+const PARCELADO = /(?<![\d.,])\d+\s*x(?![\p{L}\d])|parcela|(?<![\p{L}])em \d+ vezes/iu;
+const MOEDA = "reais|real|pilas?|contos?";
+const NUMERO = new RegExp(
+  `(?<![\\p{L}\\d.,/])(r\\$\\s*)?(\\d[\\d.,]*\\d|\\d)(\\s*mil(?:\\s+e\\s+(\\d{1,3})(?![\\d.,/]))?(?![\\p{L}\\d]))?(\\s*(?:${MOEDA})(?:\\s+e\\s+(\\d{1,2})(?:\\s+centavos)?(?![\\d.,/\\p{L}]))?(?![\\p{L}\\d]))?(?![\\p{L}\\d/])`,
+  "giu"
+);
+const DEPOIS_DE_VALOR = /^\s*(?:$|[.,;!]|(?:no|na|nos|nas|em|de|do|da|dos|das|com|pra|pro|pras|pros|para|a|ao|à|hoje|ontem|anteontem|dia|e)(?![\p{L}]))/iu;
+
+/** "1.250,90", "1250,9", "1.250" e "12.50" viram número. Formato estranho vira null. */
+export function lerValor(texto: string): number | null {
+  const t = texto.trim();
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t)) return Number(t.replace(/\./g, "").replace(",", "."));
+  if (/^\d+(,\d{1,2})?$/.test(t)) return Number(t.replace(",", "."));
+  if (/^\d+\.\d{1,2}$/.test(t)) return Number(t);
+  return null;
+}
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const somarDias = (dia: string, n: number) => iso(new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000));
+
+function montar(ano: number, mes: number, dia: number): string | null {
+  const d = new Date(Date.UTC(ano, mes - 1, dia, 12));
+  return d.getUTCMonth() === mes - 1 && d.getUTCDate() === dia ? iso(d) : null;
+}
+
+/** Tira a data da frase. Sem data, vale hoje. Como o verbo é no passado, nunca cai no futuro. */
+function lerData(frase: string, hoje: string): { data: string; resto: string } {
+  const [ano, mes, diaDeHoje] = hoje.split("-").map(Number);
+  let data = hoje;
+  const resto = frase
+    .replace(/(?<![\d.,/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?![\d/])/, (tudo, d, m, a) => {
+      let lida = montar(a ? (a.length === 2 ? 2000 + Number(a) : Number(a)) : ano, Number(m), Number(d));
+      if (lida && !a && lida > hoje) lida = montar(ano - 1, Number(m), Number(d));
+      if (!lida || lida > hoje) return tudo;
+      data = lida;
+      return " ";
+    })
+    .replace(/(?<![\p{L}])(?:no |do )?dia (\d{1,2})(?![\d/.,])/iu, (tudo, d) => {
+      const lida = Number(d) <= diaDeHoje ? montar(ano, mes, Number(d)) : montar(mes === 1 ? ano - 1 : ano, mes === 1 ? 12 : mes - 1, Number(d));
+      if (!lida) return tudo;
+      data = lida;
+      return " ";
+    })
+    .replace(/(?<![\p{L}])(hoje|anteontem|ontem)(?![\p{L}])/iu, (_, q) => {
+      const n = { hoje: 0, ontem: -1, anteontem: -2 }[String(q).toLowerCase()] ?? 0;
+      data = somarDias(hoje, n);
+      return " ";
+    });
+  return { data, resto };
+}
+
+function limparDescricao(texto: string): string {
+  const limpo = texto
+    .replace(/(?<![\p{L}])(?:no|na|com|pelo|via|em)?\s*(?:cart[aã]o de )?(?:nubank|cr[eé]dito|d[eé]bito|pix|dinheiro|cart[aã]o)(?![\p{L}])/giu, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s,.;:!-]+|[\s,.;:!-]+$/g, "")
+    .replace(/^(?:(?:no|na|nos|nas|em|de|do|da|dos|das|com|pra|pro|pras|pros|para|ao|à|a|o|um|uma)\s+)+/iu, "")
+    .replace(/(?:\s+(?:no|na|em|de|do|da|com|pra|pro|por|e|a|o))+$/iu, "")
+    .trim();
+  return limpo ? limpo.charAt(0).toUpperCase() + limpo.slice(1) : "";
+}
+
+/** null quando a mensagem não é um lançamento (é pergunta ou conversa). */
+export function lerLancamento(mensagem: string, hoje: string): Leitura | null {
+  const frase = mensagem.replace(/\s+/g, " ").trim();
+  const verbo = VERBO.exec(frase);
+  if (!verbo || PERGUNTA.test(frase) || !/\d/.test(frase)) return null;
+  if (PARCELADO.test(frase)) return { ok: false, motivo: "parcelado" };
+
+  const palavra = verbo[1].toLowerCase();
+  // "a gente gastou" é nosso; "gastou 50" sozinho não diz quem foi.
+  if (palavra.endsWith("u") && !/^a gente/i.test(verbo[0])) return null;
+  const dosDois = palavra.endsWith("mos") || /^(a gente|n[oó]s)/i.test(verbo[0]) || /(?<![\p{L}])(casal|n[oó]s dois)(?![\p{L}])/iu.test(frase);
+  const tipo = /^(receb|ganh)/.test(palavra) ? "INCOME" : "EXPENSE";
+
+  const { data, resto } = lerData(frase.slice(verbo[0].length), hoje);
+  const achados = [...resto.matchAll(NUMERO)].map((m) => {
+    const base = lerValor(m[2]);
+    const valor = base === null ? null : (m[3] ? base * 1000 + Number(m[4] || 0) : base) + Number(m[6] || 0) / 100;
+    return { valor, texto: m[0], inicio: m.index, comMoeda: Boolean(m[1] || m[3] || m[5]) };
+  });
+  const comMoeda = achados.filter((a) => a.comMoeda);
+  const candidatos = comMoeda.length ? comMoeda : achados;
+  const [achado] = candidatos;
+  const claro =
+    candidatos.length === 1 &&
+    achado.valor !== null &&
+    achado.valor > 0 &&
+    // "comprei 2 pizzas" não é R$ 2,00.
+    (achado.comMoeda || !palavra.startsWith("compr") || DEPOIS_DE_VALOR.test(resto.slice(achado.inicio + achado.texto.length)));
+  if (!claro) return { ok: false, motivo: "valor" };
+
+  const sobra = `${resto.slice(0, achado.inicio)} ${resto.slice(achado.inicio + achado.texto.length)}`;
+  const descricao = limparDescricao(sobra) || (tipo === "INCOME" ? "Entrada" : "Gasto");
+  return {
+    ok: true,
+    lancamento: {
+      tipo,
+      valor: Math.round(achado.valor! * 100) / 100,
+      descricao: descricao.slice(0, 120),
+      categoria: extractCategory(sobra),
+      dosDois,
+      daCasa: dosDois || (tipo === "EXPENSE" && isShared(sobra)),
+      metodo: extractPaymentMethod(sobra),
+      data,
+    },
+  };
+}
