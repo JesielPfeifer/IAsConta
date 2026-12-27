@@ -15,15 +15,28 @@ const MAXIMO = 300;
 type Linha = { id: string; texto: string; createdAt: Date; autorId: string };
 const paraTela = (req: Request) => ({ autorId, ...r }: Linha) => ({ ...r, meu: autorId === req.login!.id });
 
-const temPar = async (loginId: string) =>
-  (await prisma.user.count({ where: { id: loginId, OR: [{ householdOwnerId: { not: null } }, { householdGuest: { isNot: null } }] } })) > 0;
+/** O outro login do casal, se houver. */
+async function parDe(loginId: string): Promise<string | null> {
+  const eu = await prisma.user.findUnique({
+    where: { id: loginId },
+    select: { householdOwnerId: true, householdGuest: { select: { id: true } } },
+  });
+  return eu?.householdOwnerId ?? eu?.householdGuest?.id ?? null;
+}
 
 const CAMPOS = { id: true, texto: true, createdAt: true, autorId: true } as const;
 
 router.get("/", async (req: Request, res: Response) => {
   try {
+    const eu = req.login!.id;
+    const par = await parDe(eu);
+    if (!par) {
+      res.json([]);
+      return;
+    }
+    // Só o que foi escrito entre estes dois: um par novo não lê a conversa do anterior.
     const recados = await prisma.recado.findMany({
-      where: { donoId: req.user!.id },
+      where: { OR: [{ autorId: eu, paraId: par }, { autorId: par, paraId: eu }] },
       orderBy: { createdAt: "desc" },
       take: MAXIMO,
       select: CAMPOS,
@@ -39,7 +52,8 @@ router.get("/", async (req: Request, res: Response) => {
 router.post("/", async (req: Request, res: Response) => {
   try {
     const { texto } = recadoSchema.parse(req.body);
-    if (!(await temPar(req.login!.id))) {
+    const par = await parDe(req.login!.id);
+    if (!par) {
       res.status(409).json({ error: "Pra mandar recado, chama a outra pessoa em Configuração." });
       return;
     }
@@ -49,7 +63,7 @@ router.post("/", async (req: Request, res: Response) => {
       return;
     }
     const recado = await prisma.recado.create({
-      data: { donoId: req.user!.id, autorId: req.login!.id, texto },
+      data: { autorId: req.login!.id, paraId: par, texto },
       select: CAMPOS,
     });
     res.status(201).json({ created: false, recado: paraTela(req)(recado) });
@@ -67,7 +81,7 @@ router.post("/", async (req: Request, res: Response) => {
 router.delete("/:id", async (req: Request, res: Response) => {
   try {
     const { count } = await prisma.recado.deleteMany({
-      where: { id: req.params.id as string, donoId: req.user!.id, autorId: req.login!.id },
+      where: { id: req.params.id as string, autorId: req.login!.id },
     });
     if (count === 0) {
       res.status(404).json({ error: "Recado não encontrado" });

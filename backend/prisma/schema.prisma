@@ -26,7 +26,7 @@ model User {
   // Convite pendente: só o hash do código que vai no link.
   inviteCodeHash   String?   @unique
   inviteExpiresAt  DateTime?
-  recados          Recado[]  @relation("RecadosDoCasal")
+  recadosRecebidos Recado[]  @relation("RecadosPraLer")
   recadosEscritos  Recado[]  @relation("RecadosDoAutor")
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -48,15 +48,15 @@ model User {
 /// Recado de uma pessoa do casal para a outra, na tela Conversa.
 model Recado {
   id        String   @id @default(uuid())
-  // Dono dos dados do casal (User.householdOwnerId ou o próprio), como nas outras tabelas.
-  donoId    String
-  dono      User     @relation("RecadosDoCasal", fields: [donoId], references: [id], onDelete: Cascade)
+  // Os dois logins, e não o dono dos dados: quem formar par depois não lê a conversa antiga.
   autorId   String
   autor     User     @relation("RecadosDoAutor", fields: [autorId], references: [id], onDelete: Cascade)
+  paraId    String
+  para      User     @relation("RecadosPraLer", fields: [paraId], references: [id], onDelete: Cascade)
   texto     String
   createdAt DateTime @default(now())
 
-  @@index([donoId, createdAt])
+  @@index([autorId, paraId, createdAt])
 }
 
 model Transaction {

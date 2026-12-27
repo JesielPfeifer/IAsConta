@@ -77,6 +77,7 @@ export default function CasalCard() {
 
   if (!casal) return erro ? <Sheet title="Vocês dois" cor="conversa" Icon={Heart}><p className="note note-due">{erro}</p></Sheet> : null;
   const { papel, outro, conviteAte } = casal;
+  const primeiro = outro?.name.split(' ')[0];
 
   return (
     <Sheet title="Vocês dois" cor="conversa" Icon={Heart} note={outro ? 'Vendo os mesmos dados' : undefined}>
@@ -125,8 +126,8 @@ export default function CasalCard() {
         <ConfirmModal
           title="Separar as contas?"
           message={papel === 'dono'
-            ? `${outro.name} deixa de ver os teus dados e volta a ver só os do próprio login. Nada é apagado.`
-            : `Tu deixa de ver os dados de ${outro.name}, inclusive o que tu anotou aqui, e volta pro que tinha no teu login. Nada é apagado.`}
+            ? `${outro.name} deixa de ver os teus dados e volta a ver só os do próprio login. Nada é apagado. Banco que ${primeiro} conectou aqui continua nas tuas contas: se não for pra ficar, desconecta antes em Bancos.`
+            : `Tu deixa de ver os dados de ${outro.name}, inclusive o que tu anotou aqui, e volta pro que tinha no teu login. Nada é apagado. Se tu conectou um banco aqui, desconecta antes em Bancos, senão ele continua chegando pra ${primeiro}.`}
           confirmLabel="Separar"
           onConfirm={separar}
           onCancel={() => setSeparando(false)}
