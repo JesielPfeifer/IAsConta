@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { BUSCA_EVENT, ErroApi } from '../api/client';
+import { BUSCA_EVENT, ErroApi, TENTAR_EVENT } from '../api/client';
 import { Dupla } from './ui';
 
 /** Buscas sem as quais a tela mentiria: se uma falha, "R$ 0,00" e "nenhuma conta" sairiam como verdade. */
@@ -33,10 +33,14 @@ export function useFalhas() {
     const aoRejeitar = (e: PromiseRejectionEvent) => {
       if (e.reason instanceof ErroApi && e.reason.metodo !== 'GET') setNaoSalvou(true);
     };
+    // O que é essencial fica até a busca dar certo; o resto avisa de novo se falhar outra vez.
+    const aoTentar = () => setFalhas((antes) => antes.filter((r) => (ESSENCIAIS[window.location.pathname] ?? []).includes(r)));
     window.addEventListener(BUSCA_EVENT, aoBuscar);
+    window.addEventListener(TENTAR_EVENT, aoTentar);
     window.addEventListener('unhandledrejection', aoRejeitar);
     return () => {
       window.removeEventListener(BUSCA_EVENT, aoBuscar);
+      window.removeEventListener(TENTAR_EVENT, aoTentar);
       window.removeEventListener('unhandledrejection', aoRejeitar);
     };
   }, []);

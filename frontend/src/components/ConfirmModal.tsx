@@ -23,7 +23,7 @@ export default function ConfirmModal({
       <div className="dialog-body">
         <p>{message}</p>
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={onCancel} className="btn">{cancelLabel}</button>
+          <button type="button" data-foco onClick={onCancel} className="btn">{cancelLabel}</button>
           <button type="button" onClick={onConfirm} className="btn btn-due-solid">{confirmLabel}</button>
         </div>
       </div>
@@ -35,7 +35,7 @@ export default function ConfirmModal({
 export function useConfirmar() {
   const [aberta, setAberta] = useState<{ title: string; message: string; confirmLabel: string; responder: (sim: boolean) => void } | null>(null);
   const perguntar = useCallback((p: { title: string; message: string; confirmLabel: string }) =>
-    new Promise<boolean>((responder) => setAberta({ ...p, responder })), []);
+    new Promise<boolean>((responder) => setAberta((antes) => { antes?.responder(false); return { ...p, responder }; })), []);
   const fechar = (sim: boolean) => { aberta?.responder(sim); setAberta(null); };
   const dialogo = aberta && (
     <ConfirmModal title={aberta.title} message={aberta.message} confirmLabel={aberta.confirmLabel} onConfirm={() => fechar(true)} onCancel={() => fechar(false)} />

@@ -516,6 +516,12 @@ function Banco({ bancos, total, carregando, erro, onTentar, conferido, usado }: 
         </div>
       ) : (
         <>
+          {erro && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-white/85" role="status">
+              O banco não respondeu agora. Esse é o último saldo.
+              <button type="button" onClick={onTentar} className="underline underline-offset-4">Tentar de novo</button>
+            </p>
+          )}
           <p className="mt-2"><Figure value={total} large className={total < 0 ? 'text-[#ff9fae]' : ''} /></p>
           <ul className="mt-3 flex flex-wrap gap-2">
             {bancos.map((b) => (

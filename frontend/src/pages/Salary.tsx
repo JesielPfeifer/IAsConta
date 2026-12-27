@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, type ReactNode } from 'react';
 import { Banknote, ChevronDown, ReceiptText, Trash2 } from 'lucide-react';
+import { useTentar } from '../hooks/useAutoRefresh';
 import { api } from '../api/client';
 import dayjs from 'dayjs';
 import FixedIncomesCard from '../components/FixedIncomesCard';
@@ -161,6 +162,7 @@ export default function Salary() {
     }
   }, []);
 
+  useTentar(loadFixedIncomes);
   useEffect(() => {
     loadFixedIncomes();
   }, [loadFixedIncomes]);

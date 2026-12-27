@@ -4,7 +4,7 @@ import TransactionForm from '../components/TransactionForm';
 import FileImport from '../components/FileImport';
 import ConfirmModal from '../components/ConfirmModal';
 import { api, DATA_CHANGED_EVENT } from '../api/client';
-import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useAutoRefresh, useTentar } from '../hooks/useAutoRefresh';
 import { Check, ChevronDown, CircleHelp, CreditCard, Eye, EyeOff, HandCoins, Pencil, ShoppingBasket, Trash2, Wallet, X, type LucideIcon } from 'lucide-react';
 import dayjs from 'dayjs';
 import { usePessoas } from '../lib/pessoas';
@@ -265,11 +265,14 @@ export default function Transactions() {
 
   const [paymentMethods, setPaymentMethods] = useState<{ name: string; type: string }[]>([]);
 
-  useEffect(() => {
-    api('/api/payment-methods')
-      .then((data) => setPaymentMethods(Array.isArray(data) ? data : []))
-      .catch(() => {});
+  const buscarFormas = useCallback(async () => {
+    try {
+      const data = await api('/api/payment-methods');
+      setPaymentMethods(Array.isArray(data) ? data : []);
+    } catch { /* o Aviso mostra */ }
   }, []);
+  useEffect(() => { buscarFormas(); }, [buscarFormas]);
+  useTentar(buscarFormas);
 
   const fetchCardCycles = useCallback(async () => {
     try {
@@ -307,7 +310,7 @@ export default function Transactions() {
           (!type || t.type === type) &&
           (!paymentMethod || (t.paymentMethod || c.paymentMethod) === paymentMethod) &&
           (!categoryId || t.categoryId === categoryId));
-        return { ...c, txs, total: txs.reduce((soma: number, t: any) => soma + naSoma(t), 0) };
+        return { ...c, txs, total: txs.reduce((soma: number, t: any) => (t.type === 'INCOME' ? soma : soma + naSoma(t)), 0) };
       })
       .filter((c) => !filtrando || c.txs.length > 0);
   }, [cardCycles, filtrando, search, person, type, paymentMethod, categoryId]);

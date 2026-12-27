@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ArrowLeftRight, Ellipsis, House, MessageCircle, Plus, ReceiptText, Target, type LucideIcon } from 'lucide-react';
-import { api } from '../api/client';
+import { api, TENTAR_EVENT } from '../api/client';
 import { ChatProvider } from '../lib/chat';
 import Aviso, { useFalhas } from './Aviso';
 import Lateral from './Lateral';
@@ -22,9 +22,8 @@ const RODAPE = MENU.filter((m) => m.to !== '/mes' && m.to !== '/transactions');
 export default function Layout() {
   const { pathname } = useLocation();
   const [anotando, setAnotando] = useState(false);
-  const [vez, setVez] = useState(0);
   const falhas = useFalhas();
-  const tentar = useCallback(() => setVez((v) => v + 1), []);
+  const tentar = useCallback(() => window.dispatchEvent(new Event(TENTAR_EVENT)), []);
   // Internet voltou: busca sozinho o que tinha falhado.
   const faltando = falhas.faltando;
   useEffect(() => {
@@ -65,9 +64,9 @@ export default function Layout() {
         <div className="flex min-w-0 flex-1 flex-col pt-topo">
           <Aviso falhas={falhas} onTentar={tentar} />
           {naConversa ? (
-            <main key={vez} hidden={falhas.semDados} data-cor="conversa" className="flex min-h-0 flex-1 flex-col"><Outlet /></main>
+            <main hidden={falhas.semDados} data-cor="conversa" className="flex min-h-0 flex-1 flex-col"><Outlet /></main>
           ) : (
-            <main key={vez} hidden={falhas.semDados} data-cor={corDaTela(pathname)} className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-4 md:px-6 md:pt-5">
+            <main hidden={falhas.semDados} data-cor={corDaTela(pathname)} className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-4 md:px-6 md:pt-5">
               <div className="mx-auto max-w-[2200px]"><Outlet /></div>
             </main>
           )}

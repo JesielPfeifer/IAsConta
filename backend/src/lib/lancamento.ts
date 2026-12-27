@@ -35,6 +35,7 @@ const NUMERO = new RegExp(
 );
 const DEPOIS_DE_VALOR = /^\s*(?:$|[.,;!]|(?:no|na|nos|nas|em|de|do|da|dos|das|com|pra|pro|pras|pros|para|a|ao|à|hoje|ontem|anteontem|dia|e)(?![\p{L}]))/iu;
 
+const NEGATIVO = /(?:^|\s)[-−–](?:r\$\s*)?\d|r\$\s*[-−–]\s*\d/i;
 const CARTAO_ANTES = /(?:cr[eé]dito|cart[aã]o)\s*$/i;
 
 /** "1.250,90", "1250,9", "1.250" e "12.50" viram número. Formato estranho vira null. */
@@ -105,6 +106,8 @@ export function lerLancamento(mensagem: string, hoje: string): Leitura | null {
   const tipo = /^(receb|ganh)/.test(palavra) ? "INCOME" : "EXPENSE";
 
   const { data, resto } = lerData(frase.slice(verbo[0].length), hoje);
+  // "gastei -50" pode ser estorno ou erro de digitação: pergunta em vez de tirar o sinal.
+  if (NEGATIVO.test(resto)) return { ok: false, motivo: "valor" };
   const lidos = [...resto.matchAll(NUMERO)].map((m) => {
     const base = lerValor(m[2]);
     const valor = base === null ? null : (m[3] ? base * 1000 + Number(m[4] || 0) : base) + Number(m[6] || 0) / 100;

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { CreditCard, Pencil, Trash2 } from 'lucide-react';
+import { useTentar } from '../hooks/useAutoRefresh';
 import { api } from '../api/client';
 import { Loading, Sheet } from './ui';
 import { useConfirmar } from './ConfirmModal';
@@ -84,6 +85,7 @@ export default function PaymentMethodsCard() {
     }
   }, []);
 
+  useTentar(load);
   useEffect(() => {
     load();
   }, [load]);

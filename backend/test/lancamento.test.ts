@@ -131,3 +131,10 @@ test("fatura do Nubank: ponto no centavo não vira milhar", () => {
   assert.deepEqual(errors, []);
   assert.deepEqual(transactions.map((t) => t.amount), [120.5, -30.5, 1950, 8]);
 });
+
+test("valor negativo não vira gasto positivo", () => {
+  for (const frase of ["gastei -50 no mercado", "recebi -50 de ajuste", "paguei -R$ 80 de luz", "gastei R$ -50 na feira"]) {
+    assert.deepEqual(lerLancamento(frase, HOJE), { ok: false, motivo: "valor" }, frase);
+  }
+  assert.equal(ler("gastei 50 no pão-de-queijo").valor, 50);
+});
