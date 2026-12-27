@@ -42,5 +42,5 @@ const palavras = (s: string): string[] => s.normalize("NFD").replace(/[\u0300-\u
 /** true quando o texto fala da pessoa pelo primeiro nome, com ou sem acento. */
 export function citaNome(texto: string, nome?: string | null): boolean {
   const [alvo] = palavras(primeiroNome(nome));
-  return Boolean(alvo && alvo.length > 2 && palavras(texto).includes(alvo));
+  return Boolean(alvo && alvo.length > 1 && palavras(texto).includes(alvo));
 }

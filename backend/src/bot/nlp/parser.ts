@@ -457,8 +457,10 @@ export async function processMessage(
         }
       }
 
+      // Com os dois nomes na pergunta, a resposta de baixo traz os dois.
       const nomeDela = await getSetting(casaId, 'wifeName', process.env.WIFE_NAME);
-      if (/salario.*(esposa|mulher)/i.test(lower) || /(esposa|mulher).*salario/i.test(lower) || (/salario/i.test(lower) && citaNome(lower, nomeDela))) {
+      const nomeDele = await getSetting(casaId, 'husbandName', process.env.HUSBAND_NAME);
+      if (/salario.*(esposa|mulher)/i.test(lower) || /(esposa|mulher).*salario/i.test(lower) || (/salario/i.test(lower) && citaNome(lower, nomeDela) && !citaNome(lower, nomeDele))) {
         if (wifeSalary > 0) {
           return { success: true, message: `O salário da esposa é de ${brl(wifeSalary)}.` };
         }

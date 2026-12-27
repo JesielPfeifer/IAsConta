@@ -36,7 +36,7 @@ function resolver(settings: { husbandName?: string; wifeName?: string } | null, 
     WIFE: w || (souEla ? eu : 'Teu par'),
     eu: souEla ? 'WIFE' : 'HUSBAND',
     certo: settings !== null,
-    todos: [settings?.husbandName, settings?.wifeName, userName, outro].flatMap((n) => palavras(primeiro(n)).slice(0, 1)).filter((n) => n.length > 2),
+    todos: [settings?.husbandName, settings?.wifeName, userName, outro].flatMap((n) => palavras(primeiro(n)).slice(0, 1)).filter((n) => n.length > 1),
   };
 }
 

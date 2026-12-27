@@ -162,7 +162,7 @@ export default function Transactions() {
     }
     if (key.startsWith('fp-')) {
       const name = key.slice(3);
-      const list = filtered.filter((t) => t.type === 'EXPENSE' && !t.isCreditCard && (t.paymentMethod ? t.paymentMethod.toUpperCase() : 'DINHEIRO') === name);
+      const list = filtered.filter((t) => t.type === 'EXPENSE' && !t.isCreditCard && (t.paymentMethod ? t.paymentMethod.toUpperCase() === name : name === 'DINHEIRO' && grouped.casal.includes(t)));
       return list.slice().sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }
     if (key.startsWith('rec-')) {

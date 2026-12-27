@@ -96,7 +96,7 @@ Gere cada segredo com `openssl rand -hex 32`, um diferente pra cada variável. S
 
 `POSTGRES_PASSWORD` só define a senha quando o banco é criado. Num banco que já existe, ponha a senha que ele já usa.
 
-No `backend/.env`, todas opcionais:
+No `backend/.env`, estas são opcionais:
 
 | Variável | Pra que serve |
 |---|---|
@@ -107,6 +107,15 @@ No `backend/.env`, todas opcionais:
 A chave da Groq, as credenciais da Pluggy, o grupo do WhatsApp e os nomes do casal também podem ser postos por usuário, em Configuração. Preencha os nomes como eles aparecem nos Pix entre vocês, porque é assim que o app reconhece uma transferência de um pro outro.
 
 ### Atualizar
+
+Uma instalação antiga pode não ter `APP_DOMAIN`, `POSTGRES_PASSWORD` e `EVOLUTION_API_KEY` no `.env` da raiz. Ponha as três antes, com os valores que ela já usa. Pra ver a senha do banco e a chave da Evolution em uso:
+
+```bash
+docker compose exec postgres printenv POSTGRES_PASSWORD
+docker exec contas-evolution-api printenv AUTHENTICATION_API_KEY
+```
+
+Depois:
 
 ```bash
 docker compose exec -T postgres pg_dump -U postgres contas > ../iasconta-backup.sql
@@ -164,7 +173,11 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-Fora do Docker, o `DATABASE_URL` do `backend/.env` aponta pra `localhost:5555` em vez de `postgres:5432`, e o `EVOLUTION_API_URL` pra `http://localhost:8082`.
+Fora do Docker, a API lê só o `backend/.env`. Antes do `npm run dev`:
+
+- Copie do `.env` da raiz `JWT_SECRET`, `BOT_API_KEY`, `EVOLUTION_API_KEY`, `EVOLUTION_WEBHOOK_SECRET` e `PLUGGY_WEBHOOK_SECRET`. Sem os dois segredos de webhook ela não sobe.
+- No `DATABASE_URL`, ponha a senha do banco e troque `postgres:5432` por `localhost:5555`.
+- No `EVOLUTION_API_URL`, use `http://localhost:8082`.
 
 Os testes do servidor usam um banco descartável:
 

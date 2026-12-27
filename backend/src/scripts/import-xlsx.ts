@@ -60,7 +60,7 @@ function mapContas(description: string): string {
   if (/fies|faculdade|universidade/i.test(lower)) return "Educação";
   if (/celular/i.test(lower)) return "Telefonia";
   if (/shopee|mercadolivre|amazon/i.test(lower)) return "Compras";
-  if (/hospedagem|dominio|cartao/i.test(lower)) return "Serviços";
+  if (/hospedagem|dom[ií]nio|cartao/i.test(lower)) return "Serviços";
   return "Contas";
 }
 

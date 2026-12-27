@@ -135,10 +135,12 @@ function answerDirectly(message: string, ctx: string): string | null {
     const name2 = secondSalary[1][1];
     const val2 = secondSalary[1][2];
     // O contexto sempre traz primeiro ele e depois ela.
-    if (/marido|esposo|homem/.test(msg) || citaNome(msg, name1)) {
+    const dele = /marido|esposo|homem/.test(msg) || citaNome(msg, name1);
+    const dela = /esposa|mulher/.test(msg) || citaNome(msg, name2);
+    if (dele && !dela) {
       return `O salário do ${name1} é de ${val1}.`;
     }
-    if (/esposa|mulher/.test(msg) || citaNome(msg, name2)) {
+    if (dela && !dele) {
       return `O salário da ${name2} é de ${val2}.`;
     }
     return `${name1}: ${val1}, ${name2}: ${val2}. Total: ${totalSalary?.[1] || 'R$ 0,00'}.`;
@@ -154,14 +156,16 @@ function answerDirectly(message: string, ctx: string): string | null {
     return despesas ? `Saiu ${despesas[1]} neste mês.` : null;
   }
   const [gastosDele, gastosDela] = allGastos;
-  if (/gasto.*marido|marido.*gasto|esposo/.test(msg) || citaNome(msg, gastosDele?.[1])) {
-    return gastosDele ? `Os gastos do ${gastosDele[1]} neste mês somam ${gastosDele[2]}.` : null;
+  // "Quanto a Marina ganha?" não é pergunta de gasto.
+  if (!/gast|despesa|custo/.test(msg)) return null;
+  const respostas = [];
+  if (gastosDele && (/marido|esposo/.test(msg) || citaNome(msg, gastosDele[1]))) {
+    respostas.push(`Os gastos do ${gastosDele[1]} neste mês somam ${gastosDele[2]}.`);
   }
-  if (/gasto.*esposa|esposa.*gasto|mulher/.test(msg) || citaNome(msg, gastosDela?.[1])) {
-    return gastosDela ? `Os gastos da ${gastosDela[1]} neste mês somam ${gastosDela[2]}.` : null;
+  if (gastosDela && (/esposa|mulher/.test(msg) || citaNome(msg, gastosDela[1]))) {
+    respostas.push(`Os gastos da ${gastosDela[1]} neste mês somam ${gastosDela[2]}.`);
   }
-
-  return null;
+  return respostas.join(" ") || null;
 }
 
 const TAMANHO_MAXIMO = 2000;

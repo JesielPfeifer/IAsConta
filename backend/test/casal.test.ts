@@ -296,6 +296,9 @@ test("pergunta pelo nome responde com o gasto da pessoa certa, com os nomes que 
   const resposta = async (message: string) => String((await caio.pede("POST", "/api/chat", { message })).corpo.reply);
   assert.match(await resposta("gastos da marina"), /Marina.*R\$ 40,00/);
   assert.match(await resposta("gastos do caio"), /Caio.*R\$ 100,00/);
+  assert.match(await resposta("gastos da marina e do caio"), /Caio.*100,00.*Marina.*40,00/);
+  assert.doesNotMatch(await resposta("quanto a marina ganha?"), /Marina|40,00/);
+  assert.match(await resposta("salario do caio e da marina"), /Caio: .*Marina: .*Total/);
 });
 
 test("nome é palavra inteira, com ou sem acento", async () => {
@@ -303,6 +306,7 @@ test("nome é palavra inteira, com ou sem acento", async () => {
   assert.equal(citaNome("quanto a flavia ganha", "Flávia Souza"), true);
   assert.equal(citaNome("PIX ENVIADO FLÁVIA SOUZA", "Flavia"), true);
   assert.equal(citaNome("comprei uma mariana no viveiro", "Maria"), false);
+  assert.equal(citaNome("gastos da Lu", "Lu"), true);
   assert.equal(citaNome("gastos do mês", ""), false);
   assert.equal(citaNome("gastos do mês", null), false);
 });
