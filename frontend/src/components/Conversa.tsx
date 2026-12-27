@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { ErroApi } from '../api/client';
 import { useChat } from '../lib/chat';
 import { usePessoas } from '../lib/pessoas';
 import { useRecados } from '../lib/recados';
@@ -76,8 +77,10 @@ export function Compor({ recados = false }: { recados?: boolean }) {
     } catch (err) {
       // O texto fica no campo: ninguém perde o que escreveu.
       setFalhou(true);
-      const motivo = (err as Error).message;
-      setAviso(`O recado não foi. ${motivo === 'Erro interno' ? 'O servidor falhou, tenta de novo daqui a pouco.' : motivo}`);
+      const { message, status } = err as ErroApi;
+      // Sem resposta inteira, o servidor pode ter salvado: dizer que não foi faria mandar duas vezes.
+      if (status === 0 || status >= 502) setAviso('Não deu pra confirmar se o recado foi. Vê se ele aparece aqui em cima antes de mandar de novo.');
+      else setAviso(`O recado não foi. ${status === 500 ? 'O servidor falhou, tenta de novo daqui a pouco.' : message}`);
     } finally {
       setMandando(false);
     }

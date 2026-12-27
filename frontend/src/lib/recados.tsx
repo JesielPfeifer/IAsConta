@@ -85,14 +85,21 @@ export function RecadosProvider({ children }: { children: ReactNode }) {
 
   // Entra na tela pela resposta do envio: se a busca seguinte falhar, o recado não some.
   const mandar = useCallback(async (texto: string) => {
-    const r = await api<{ created: boolean; reply?: string; recado?: Recado }>('/api/recados', { method: 'POST', body: JSON.stringify({ texto }) });
+    let r: { created: boolean; reply?: string; recado?: Recado };
+    try {
+      r = await api('/api/recados', { method: 'POST', body: JSON.stringify({ texto }) });
+    } catch (err) {
+      // Pode ter sido salvo e só a resposta se perdeu: busca já, pra pessoa ver antes de mandar outro.
+      carregar();
+      throw err;
+    }
     const novo = r.recado;
     if (novo && parAntes.current === par) {
       setRecados((lista) => (lista.some((x) => x.id === novo.id) ? lista : [...lista, novo]));
       setMandados((n) => n + 1);
     }
     return r;
-  }, [par]);
+  }, [par, carregar]);
   const apagar = useCallback(async (id: string) => { await api(`/api/recados/${id}`, { method: 'DELETE' }); }, []);
 
   const valor = useMemo(

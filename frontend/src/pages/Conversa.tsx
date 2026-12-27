@@ -133,8 +133,10 @@ export default function Conversa() {
     if (!el) return;
     const segue = () => {
       const novo = noNovo.current && el.querySelector('[data-novo]');
-      if (novo) el.scrollTop += novo.getBoundingClientRect().top - el.getBoundingClientRect().top - 24;
-      else if (noFim.current) el.scrollTop = el.scrollHeight;
+      if (novo) {
+        el.scrollTop += novo.getBoundingClientRect().top - el.getBoundingClientRect().top - 24;
+        noFim.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+      } else if (noFim.current) el.scrollTop = el.scrollHeight;
     };
     segue();
     const olho = new ResizeObserver(segue);
@@ -143,13 +145,16 @@ export default function Conversa() {
     return () => olho.disconnect();
   }, []);
   // Escrever, pro app ou pra outra pessoa, sempre leva pro fim. Apagar não.
+  // O que já tinha saído antes de abrir esta tela não conta: não pode passar por cima do que falta ler.
+  const falasAntes = useRef(falas.length);
+  const mandadosAntes = useRef(mandados);
   useEffect(() => {
-    if (falas.length === 0) return;
+    if (falas.length === falasAntes.current) return;
     noNovo.current = false;
     fim.current?.scrollIntoView({ block: 'end' });
   }, [falas, pensando]);
   useEffect(() => {
-    if (mandados === 0) return;
+    if (mandados === mandadosAntes.current) return;
     noNovo.current = false;
     noFim.current = true;
     fim.current?.scrollIntoView({ block: 'end' });
