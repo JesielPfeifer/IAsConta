@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
+import { EntrouSemDados, useAuth } from '../hooks/useAuth';
 import { Brand, Dupla, Field } from '../components/ui';
 import { lerConvite } from '../lib/convite';
 
 export default function Login() {
-  const { user, login, register } = useAuth();
+  const { user, login, register, entrar } = useAuth();
   const [params] = useSearchParams();
   const [convidado] = useState(() => Boolean(lerConvite()));
   const [isRegister, setIsRegister] = useState(params.has('novo'));
@@ -15,18 +15,23 @@ export default function Login() {
   const [salary, setSalary] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  /** Já entrou no servidor: falta só buscar os dados, sem repetir o cadastro. */
+  const [jaEntrou, setJaEntrou] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      if (isRegister) {
+      if (jaEntrou) {
+        await entrar();
+      } else if (isRegister) {
         await register(email, password, name, salary ? parseFloat(salary) : undefined);
       } else {
         await login(email, password);
       }
     } catch (err: any) {
+      if (err instanceof EntrouSemDados) setJaEntrou(true);
       setError(err.message || 'Não deu pra entrar. Confere o e-mail e a senha.');
     } finally {
       setLoading(false);
@@ -84,7 +89,7 @@ export default function Login() {
             )}
 
             <button type="submit" disabled={loading} className="btn btn-ink !mt-6 min-h-[54px] w-full">
-              {loading ? 'Só um segundo' : isRegister ? 'Criar conta' : 'Entrar'}
+              {loading ? 'Só um segundo' : jaEntrou ? 'Tentar de novo' : isRegister ? 'Criar conta' : 'Entrar'}
             </button>
           </form>
 

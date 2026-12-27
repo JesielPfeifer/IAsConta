@@ -29,8 +29,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     );
   }
   if (!user) return <Navigate to="/login" replace />;
+  // Mudou de quem são os dados (aceitou o convite ou separou): a tela recomeça, sem
+  // nome, formulário ou lista que era do outro.
+  const dados = user.casal?.papel === 'convidado' ? `com ${user.casal.outro}` : 'meus';
   return (
-    <PessoasProvider>
+    <PessoasProvider key={`${user.id} ${dados}`}>
       {children}
       {/* Wizard de setup inicial: aparece após o login para usuários sem configuração básica */}
       <SetupWizard />

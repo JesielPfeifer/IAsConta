@@ -1,4 +1,4 @@
-import { api } from '../api/client';
+import { api, ErroApi } from '../api/client';
 
 /**
  * Convite do casal. O código vem depois do # do link, que o navegador não manda
@@ -29,3 +29,6 @@ export interface Convite { de: string; tu: string }
 
 export const verConvite = (codigo: string) =>
   api<Convite>('/api/casal/convite/ver', { method: 'POST', body: JSON.stringify({ codigo }), skipAuthRedirect: true });
+
+/** O servidor disse que não vale mais. Falha de rede ou erro dele não é isso. */
+export const conviteMorreu = (e: unknown) => e instanceof ErroApi && (e.status === 400 || e.status === 404);

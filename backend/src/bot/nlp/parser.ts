@@ -2,6 +2,7 @@ import { parseWithRegex, extractPaymentMethod, extractInstallments as extractTxI
 import { parseWithGroq, chatWithGroq } from './groq.js';
 import { callApi } from '../client.js';
 import { prisma } from '../../lib/prisma.js';
+import { donoDosDados } from '../../lib/casal.js';
 import { handleFinancialCommand } from './commands.js';
 import { setPendingState, getPendingState, clearPendingState } from './conversation.js';
 import { brl } from '../../lib/money.js';
@@ -304,6 +305,8 @@ export async function processMessage(
     return { success: true, message: '' };
   }
   const { getSetting } = await import('../../api/services/settings.js');
+  // Nomes e chaves são os do casal; o botUserId segue dizendo de quem é este WhatsApp.
+  const casaId = await donoDosDados(botUserId);
 
   // --- FINANCIAL COMMANDS (Tier 0: explicit commands) ---
   const cmdResult = await handleFinancialCommand(text, botUserId);
@@ -472,7 +475,7 @@ export async function processMessage(
       // Consultas complexas: usa Groq com dados reais
       const context = `DADOS OFICIAIS (use apenas estes numeros, nao invente):\nSalario Marido: ${brl(husbandSalary)}\nSalario Esposa: ${brl(wifeSalary)}\nTotal Casal: ${brl(totalSalary)}\nReceitas: ${brl(summary?.totalIncome)}\nDespesas: ${brl(summary?.totalExpense)}\nSaldo: ${brl(balance)}\nGasto Marido: ${brl(husbandExpense)}\nGasto Esposa: ${brl(wifeExpense)}`;
 
-      const groqResponse = await chatWithGroq(text, context, botUserId);
+      const groqResponse = await chatWithGroq(text, context, casaId);
       if (groqResponse) {
         return { success: true, message: groqResponse };
       }
@@ -511,7 +514,7 @@ export async function processMessage(
       ]);
 
       const context = buildFinancialContext(summary, byCategory, percentage, last7Days);
-      const response = await chatWithGroq(text, context, botUserId);
+      const response = await chatWithGroq(text, context, casaId);
 
       if (response) {
         return { success: true, message: response };
@@ -524,8 +527,8 @@ export async function processMessage(
   // Detectar person pelo nome do remetente
   let detectedPerson: 'husband' | 'wife' | 'couple' | null = null;
   if (senderInfo?.senderName) {
-    const wifeName = await getSetting(botUserId, 'wifeName', process.env.WIFE_NAME);
-    const husbandName = await getSetting(botUserId, 'husbandName', process.env.HUSBAND_NAME);
+    const wifeName = await getSetting(casaId, 'wifeName', process.env.WIFE_NAME);
+    const husbandName = await getSetting(casaId, 'husbandName', process.env.HUSBAND_NAME);
     const senderLower = senderInfo.senderName.toLowerCase();
 
     if (wifeName && senderLower.includes(wifeName.toLowerCase())) {
@@ -533,6 +536,12 @@ export async function processMessage(
     } else if (husbandName && senderLower.includes(husbandName.toLowerCase())) {
       detectedPerson = 'husband';
     }
+  }
+  // Mensagem do próprio aparelho: se o nome do WhatsApp não disse, vale o lado de quem ligou ele.
+  if (!detectedPerson && senderInfo?.isFromMe) {
+    const dono = await prisma.user.findUnique({ where: { id: botUserId }, select: { person: true } });
+    if (dono?.person === 'WIFE') detectedPerson = 'wife';
+    else if (dono?.person === 'HUSBAND') detectedPerson = 'husband';
   }
 
   // Comando de conta fixa
@@ -668,12 +677,12 @@ export async function processMessage(
   let parsed = parseWithRegex(text);
 
   if (!parsed) {
-    parsed = await parseWithGroq(text, botUserId);
+    parsed = await parseWithGroq(text, casaId);
   }
 
   if (parsed && parsed.transaction_type === 'income' && parsed.amount !== null && parsed.amount < 100) {
     console.log(`[nlp] Regex extracted suspicious amount ${parsed.amount} for income, trying Groq...`);
-    const groqParsed = await parseWithGroq(text, botUserId);
+    const groqParsed = await parseWithGroq(text, casaId);
     if (groqParsed && groqParsed.amount !== null && groqParsed.amount > parsed.amount) {
       console.log(`[nlp] Groq corrected amount to ${groqParsed.amount}`);
       parsed = groqParsed;
@@ -682,7 +691,7 @@ export async function processMessage(
 
   if (parsed && parsed.transaction_type !== 'unknown' && parsed.amount !== null && parsed.amount < 10) {
     console.log(`[nlp] Regex extracted suspicious amount ${parsed.amount}, trying Groq...`);
-    const groqParsed = await parseWithGroq(text, botUserId);
+    const groqParsed = await parseWithGroq(text, casaId);
     if (groqParsed && groqParsed.amount !== null && groqParsed.amount > parsed.amount) {
       console.log(`[nlp] Groq corrected amount to ${groqParsed.amount}`);
       parsed = groqParsed;

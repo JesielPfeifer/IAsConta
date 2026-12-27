@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../api/client';
 import { useAutoRefresh } from './useAutoRefresh';
+import { useUltima } from './useUltima';
 
 export interface GoalMonth {
   id: string;
@@ -23,17 +24,20 @@ export function useGoals() {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const ultima = useUltima();
+  const refresh = useCallback(async (silent = false) => {
+    const vale = ultima();
+    if (!silent) setLoading(true);
     try {
       const data = await api('/api/goals');
-      setGoals(Array.isArray(data) ? data : []);
+      if (vale()) setGoals(Array.isArray(data) ? data : []);
     } finally {
-      setLoading(false);
+      if (vale()) setLoading(false);
     }
-  }, []);
+  }, [ultima]);
 
-  useAutoRefresh(refresh, []);
+  // Voltar pro app atualiza sem trocar a tela por "carregando": pode ter formulário aberto.
+  useAutoRefresh(refresh, [], { onPoll: () => refresh(true) });
 
   const create = async (data: { name: string; totalAmount: number; targetDate?: string | null }) => {
     await api('/api/goals', {

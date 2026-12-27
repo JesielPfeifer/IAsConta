@@ -33,6 +33,12 @@ export function useAutoRefresh(
 ) {
   const saved = useRef(callback);
   const polled = useRef(options.onPoll ?? callback);
+  const buscando = useRef(0);
+  const buscar = useRef(async (qual: typeof saved) => {
+    buscando.current++;
+    await rodar(qual.current);
+    buscando.current--;
+  }).current;
   const { pollMs, enabled = false } = options;
 
   // Refs sincronizadas em efeito, nunca durante o render: React pode descartar
@@ -45,10 +51,10 @@ export function useAutoRefresh(
   // Busca inicial + recarga em qualquer mudança global de dados.
   useEffect(() => {
     // fetch inicial
-    rodar(saved.current);
+    buscar(saved);
 
     const handler = () => {
-      rodar(saved.current);
+      buscar(saved);
     };
     window.addEventListener(DATA_CHANGED_EVENT, handler);
     window.addEventListener(TENTAR_EVENT, handler);
@@ -63,7 +69,7 @@ export function useAutoRefresh(
   // também busca de novo: o que está na tela pode ter horas.
   useEffect(() => {
     const aoVoltar = () => {
-      if (document.visibilityState === 'visible') rodar(polled.current);
+      if (document.visibilityState === 'visible') buscar(polled);
     };
     document.addEventListener('visibilitychange', aoVoltar);
     return () => document.removeEventListener('visibilitychange', aoVoltar);
@@ -77,7 +83,8 @@ export function useAutoRefresh(
     if (!enabled || !pollMs || pollMs <= 0) return;
     const timer = window.setInterval(() => {
       // Aba em segundo plano não busca — economiza rede e CPU do servidor.
-      if (document.visibilityState === 'visible') rodar(polled.current);
+      // Se a anterior ainda não voltou, espera ela: numa rede lenta, uma atropelaria a outra pra sempre.
+      if (document.visibilityState === 'visible' && buscando.current === 0) buscar(polled);
     }, pollMs);
     return () => window.clearInterval(timer);
   }, [enabled, pollMs]);

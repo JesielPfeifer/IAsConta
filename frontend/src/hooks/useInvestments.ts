@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../api/client';
 import { useAutoRefresh } from './useAutoRefresh';
+import { useUltima } from './useUltima';
 
 export interface Investment {
   id: string;
@@ -40,22 +41,24 @@ export function useInvestments(month?: string) {
   });
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const ultima = useUltima();
+  const refresh = useCallback(async (silent = false) => {
+    const vale = ultima();
+    if (!silent) setLoading(true);
     try {
       const params = month ? `?month=${encodeURIComponent(month)}` : '';
       const result = await api(`/api/investments${params}`);
-      setData({
+      if (vale()) setData({
         investments: result.investments || [],
         byType: result.byType || { RESERVA: 0, RENDA_FIXA: 0, RENDA_VARIAVEL: 0, total: 0 },
         byMonth: result.byMonth || [],
       });
     } finally {
-      setLoading(false);
+      if (vale()) setLoading(false);
     }
-  }, [month]);
+  }, [month, ultima]);
 
-  useAutoRefresh(refresh, [month]);
+  useAutoRefresh(refresh, [month], { onPoll: () => refresh(true) });
 
   const create = async (invData: { type: string; amount: number; month: string; date?: string }) => {
     await api('/api/investments', {

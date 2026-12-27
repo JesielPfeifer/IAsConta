@@ -14,7 +14,7 @@ interface Casal {
 
 /** Chamar a outra pessoa, ver com quem as contas estão divididas e separar. */
 export default function CasalCard() {
-  const { atualizar } = useAuth();
+  const { user, atualizar } = useAuth();
   const [casal, setCasal] = useState<Casal | null>(null);
   const [link, setLink] = useState('');
   const [aviso, setAviso] = useState('');
@@ -29,7 +29,13 @@ export default function CasalCard() {
       setErro('Não deu pra ver com quem tu divide as contas. Recarrega a página.');
     }
   }, []);
-  useEffect(() => { carregar(); }, [carregar]);
+  // O outro pode aceitar ou separar com esta tela aberta: aí o link velho já não serve.
+  const papelAgora = user?.casal?.papel;
+  const outroAgora = user?.casal?.outro;
+  useEffect(() => {
+    if (outroAgora) setLink('');
+    carregar();
+  }, [carregar, papelAgora, outroAgora]);
 
   async function fazer(acao: () => Promise<unknown>) {
     setOcupado(true);
@@ -57,8 +63,13 @@ export default function CasalCard() {
   const separar = () => fazer(async () => {
     setSeparando(false);
     await api('/api/casal', { method: 'DELETE' });
-    await atualizar();
-    await carregar();
+    // Já separou. Se só a busca seguinte falhar, o botão não pode voltar.
+    setCasal({ papel: 'sozinho', outro: null, conviteAte: null });
+    try {
+      await atualizar();
+    } catch {
+      throw new Error('As contas já tão separadas, mas esta tela não atualizou. Recarrega a página pra ver só as tuas.');
+    }
   });
 
   async function copiar() {

@@ -1,5 +1,5 @@
 import { KeyRound, MessageCircle } from 'lucide-react';
-import { useState, useEffect, useCallback, useRef, type FormEvent } from 'react';
+import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { useTentar } from '../hooks/useAutoRefresh';
 import { api } from '../api/client';
 import PluggySettingsCard from '../components/PluggySettingsCard';
@@ -60,7 +60,6 @@ export default function Setup() {
 
   // Settings form
   const [form, setForm] = useState<UserSettings>(EMPTY);
-  const [settingsLoading, setSettingsLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const [finding, setFinding] = useState(false);
@@ -82,22 +81,21 @@ export default function Setup() {
   }, []);
 
   // Load settings
-  const veio = useRef(false);
+  // Sem ela o formulário não aparece: salvar em branco apagaria as chaves.
+  const [veio, setVeio] = useState(false);
   const buscarConfiguracao = useCallback(async () => {
     try {
       const data = await api('/api/settings');
-      veio.current = true;
+      setVeio(true);
       setForm({ ...EMPTY, ...data });
-    } catch { /* o Aviso mostra */ } finally {
-      setSettingsLoading(false);
-    }
+    } catch { /* o Aviso mostra */ }
   }, []);
   useEffect(() => {
     fetchStatus();
     buscarConfiguracao();
   }, [fetchStatus, buscarConfiguracao]);
   // Só repete o que não veio: o que a pessoa já digitou não pode sumir.
-  useTentar(() => { if (!veio.current) buscarConfiguracao(); });
+  useTentar(() => { if (!veio) buscarConfiguracao(); });
 
   // Poll while QR is showing
   useEffect(() => {
@@ -310,7 +308,7 @@ export default function Setup() {
         </div>
       </Sheet>
 
-      {!settingsLoading && (
+      {veio && (
         <form onSubmit={handleSave}>
           <Sheet title={convidado ? 'Os nomes de vocês' : 'Vocês e as chaves'} Icon={KeyRound}>
             <div className="grid gap-4 sm:grid-cols-2">

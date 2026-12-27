@@ -4,6 +4,7 @@ import cors from "cors";
 import multer from "multer";
 import { prisma } from "./lib/prisma.js";
 import { rateLimitMiddleware, corsOptions } from "./api/middleware/security.js";
+import { donoDosDados } from "./lib/casal.js";
 import authRoutes from "./api/routes/auth.js";
 import transactionRoutes, { botRouter } from "./api/routes/transactions.js";
 import categoryRoutes from "./api/routes/categories.js";
@@ -184,7 +185,8 @@ app.post("/webhook/evolution", async (req, res) => {
       return;
     }
     const { getSetting } = await import('./api/services/settings.js');
-    const allowedGroup = await getSetting(botUserId, 'whatsappGroupId', process.env.WHATSAPP_GROUP_ID || '');
+    // O grupo autorizado é o do casal: quem veio pelo convite não traz o dele junto.
+    const allowedGroup = await getSetting(await donoDosDados(botUserId), 'whatsappGroupId', process.env.WHATSAPP_GROUP_ID || '');
     // Filtro de segurança de grupo: o bot SÓ deve processar/responder em grupo
     // quando um grupo autorizado (whatsappGroupId) estiver explicitamente
     // configurado E a mensagem vier desse grupo. Sem configuração, grupos são
@@ -202,7 +204,7 @@ app.post("/webhook/evolution", async (req, res) => {
     }
 
     if (text && text.trim().length > 0) {
-      const result = await processMessage(text, "whatsapp", { senderId, senderName, instanceName, isGroup }, botUserId);
+      const result = await processMessage(text, "whatsapp", { senderId, senderName, instanceName, isGroup, isFromMe }, botUserId);
       if (result.message) {
         await sendMessage(instanceName, senderId, result.message);
       }
