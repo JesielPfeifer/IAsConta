@@ -14,6 +14,7 @@ import { Balao, Compor, Falas } from '../components/Conversa';
 import { Figure, Loading, Mark, Progresso, Sheet, capitalizar, nomeDoMes, quandoVence } from '../components/ui';
 import { useChat } from '../lib/chat';
 import { usePessoas } from '../lib/pessoas';
+import { useConfirmar } from '../components/ConfirmModal';
 import { useRecados, type Recado } from '../lib/recados';
 
 const reais = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
@@ -52,7 +53,7 @@ function RecadoBalao({ r, apagar }: { r: Recado; apagar: () => void }) {
       <Balao p={r.meu ? eu : outro}><span className="whitespace-pre-wrap">{r.texto}</span></Balao>
       <p className={`mt-1 flex items-center gap-2 text-[13.5px] text-ink-2 ${r.meu ? 'justify-end pr-10' : 'pl-10'}`}>
         <time dateTime={r.createdAt}>{dayjs(r.createdAt).format('HH:mm')}</time>
-        {r.meu && <button type="button" onClick={apagar} className="underline underline-offset-2 hover:text-ink">apagar</button>}
+        {r.meu && <button type="button" onClick={apagar} className="relative underline underline-offset-2 before:absolute before:-inset-x-3 before:-inset-y-3 hover:text-ink">apagar</button>}
       </p>
     </div>
   );
@@ -88,6 +89,7 @@ export default function Conversa() {
   const saldo = useSaldo();
   const { falas, pensando } = useChat();
   const { recados, apagar } = useRecados();
+  const { perguntar, dialogo } = useConfirmar();
   const [ocupada, setOcupada] = useState('');
   const [erro, setErro] = useState('');
   const [paga, setPaga] = useState<{ id: string; name: string } | null>(null);
@@ -138,6 +140,7 @@ export default function Conversa() {
   let ultimoDia = '';
   return (
     <div className="flex min-h-0 flex-1">
+      {dialogo}
       <div className="flex min-w-0 flex-1 flex-col bg-mark-soft">
         <header className="flex items-center justify-between gap-4 bg-ela px-4 py-3 md:px-6">
           <div className="flex items-center gap-3">
@@ -191,7 +194,9 @@ export default function Conversa() {
                     <div key={i.id} className="space-y-3">
                       {separa && <p className="text-center"><span className="inline-block rounded-full bg-mark px-3.5 py-1 text-[14px] font-medium text-[#8a2b0d]">{d}</span></p>}
                       {i.gasto && <Gasto t={i.gasto} />}
-                      {i.recado && <RecadoBalao r={i.recado} apagar={() => fazer(i.id, () => apagar(i.id))} />}
+                      {i.recado && <RecadoBalao r={i.recado} apagar={async () => {
+                        if (await perguntar({ title: 'Apagar recado', message: 'O recado some pra vocês dois. Depois não dá pra voltar atrás.', confirmLabel: 'Apagar' })) fazer(i.id, () => apagar(i.id));
+                      }} />}
                     </div>
                   );
                 })}
