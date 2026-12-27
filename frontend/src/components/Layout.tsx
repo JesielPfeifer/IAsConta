@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ArrowLeftRight, Ellipsis, House, MessageCircle, Plus, ReceiptText, Target, type LucideIcon } from 'lucide-react';
 import { api, TENTAR_EVENT } from '../api/client';
 import { ChatProvider } from '../lib/chat';
+import { RecadosProvider, useRecados } from '../lib/recados';
 import Aviso, { useFalhas } from './Aviso';
 import Lateral from './Lateral';
 import TransactionForm from './TransactionForm';
@@ -20,6 +21,11 @@ const MENU: { to: string; label: string; Icon: LucideIcon }[] = [
 const RODAPE = MENU.filter((m) => m.to !== '/mes' && m.to !== '/transactions');
 
 export default function Layout() {
+  return <RecadosProvider><Estrutura /></RecadosProvider>;
+}
+
+function Estrutura() {
+  const { temNovo } = useRecados();
   const { pathname } = useLocation();
   const [anotando, setAnotando] = useState(false);
   const falhas = useFalhas();
@@ -39,7 +45,7 @@ export default function Layout() {
     const on = to === '/mais' ? emMaisNoCelular : pathname === to;
     return (
       <NavLink key={to} to={to} data-cor={corDaTela(on ? pathname : to)} className={`tab-link ${on ? 'tab-link-on' : ''}`} aria-current={on ? 'page' : undefined}>
-        <Icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.4 : 1.9} />
+        <Icone Icon={Icon} strokeWidth={on ? 2.4 : 1.9} novo={to === '/conversa' && temNovo} />
         {label}
       </NavLink>
     );
@@ -54,7 +60,7 @@ export default function Layout() {
             const on = to === '/mais' ? emMais : pathname === to;
             return (
               <NavLink key={to} to={to} data-cor={corDaTela(on ? pathname : to)} className={`rail-link ${on ? 'rail-link-on' : ''}`} aria-current={on ? 'page' : undefined}>
-                <Icon className="h-[22px] w-[22px]" strokeWidth={2} />
+                <Icone Icon={Icon} strokeWidth={2} novo={to === '/conversa' && temNovo} />
                 {label}
               </NavLink>
             );
@@ -95,5 +101,14 @@ export default function Layout() {
         />
       )}
     </ChatProvider>
+  );
+}
+
+function Icone({ Icon, strokeWidth, novo }: { Icon: LucideIcon; strokeWidth: number; novo: boolean }) {
+  return (
+    <span className="relative">
+      <Icon className="h-[22px] w-[22px]" strokeWidth={strokeWidth} />
+      {novo && <span className="absolute -right-1.5 -top-1 max-md:right-2 max-md:top-0 h-2.5 w-2.5 rounded-full bg-ink ring-2 ring-paper md:bg-coral md:ring-band"><span className="sr-only">Tem recado novo</span></span>}
+    </span>
   );
 }

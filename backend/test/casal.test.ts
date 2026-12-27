@@ -25,7 +25,7 @@ before(async () => {
   for (const [caminho, arquivo] of [
     ["/api/auth", "auth"], ["/api/users", "users"], ["/api/casal", "casal"], ["/api/transactions", "transactions"],
     ["/api/bills", "bills"], ["/api/goals", "goals"], ["/api/settings", "settings"], ["/api/setup", "setup"],
-    ["/api/dashboard", "dashboard"], ["/api/chat", "chat"],
+    ["/api/dashboard", "dashboard"], ["/api/chat", "chat"], ["/api/recados", "recados"],
   ]) app.use(caminho, (await import(`../src/api/routes/${arquivo}.js`)).default);
   servidor = app.listen(0);
   base = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
@@ -164,6 +164,29 @@ test("quem não está no casal continua sem ver nada", opcoes, async () => {
   assert.equal((await new Pessoa("Sem login").pede("GET", "/api/casal")).status, 401);
 });
 
+test("recado chega na outra pessoa, e gasto escrito ali vira lançamento", opcoes, async () => {
+  const { caio, marina, codigo } = await casal();
+  const bruno = await pessoa("Bruno");
+  assert.equal((await caio.pede("POST", "/api/recados", { texto: "oi" })).status, 409);
+  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo });
+
+  assert.equal((await marina.pede("POST", "/api/recados", { texto: "Esse mercado já é o do Natal?" })).status, 201);
+  assert.equal((await caio.pede("POST", "/api/recados", { texto: "gastei 35 na padaria" })).corpo.created, true);
+  assert.equal((await caio.pede("POST", "/api/recados", { texto: "É sim, com panetone e tudo" })).corpo.recado.meu, true);
+  assert.equal((await caio.pede("POST", "/api/recados", { texto: "   " })).status, 400);
+
+  const doCaio = (await caio.pede("GET", "/api/recados")).corpo;
+  assert.deepEqual(doCaio.map((r: any) => [r.texto, r.meu]), [["Esse mercado já é o do Natal?", false], ["É sim, com panetone e tudo", true]]);
+  assert.deepEqual((await marina.pede("GET", "/api/recados")).corpo.map((r: any) => r.meu), [true, false]);
+  assert.deepEqual((await bruno.pede("GET", "/api/recados")).corpo, []);
+  assert.deepEqual(await marina.gastos(), ["Padaria"]);
+
+  assert.equal((await caio.pede("DELETE", `/api/recados/${doCaio[0].id}`)).status, 404);
+  assert.equal((await marina.pede("DELETE", `/api/recados/${doCaio[0].id}`)).status, 200);
+  await marina.pede("DELETE", "/api/casal");
+  assert.deepEqual((await marina.pede("GET", "/api/recados")).corpo, []);
+});
+
 test("o que já foi anotado continua de quem anotou, e separar limpa o lado", opcoes, async () => {
   const ana = await pessoa("Ana");
   const beto = await pessoa("Beto");
@@ -196,6 +219,25 @@ test("aceites cruzados não formam corrente nem derrubam o servidor", opcoes, as
     assert.ok([a, b].every((r) => [200, 404, 409].includes(r.status)), `${a.status} ${b.status}`);
     assert.ok([a, b].filter((r) => r.status === 200).length <= 1, `${a.status} ${b.status}`);
   }
+});
+
+test("recado antigo não aparece pra um par novo", opcoes, async () => {
+  const { caio, marina, codigo } = await casal();
+  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo });
+  await marina.pede("POST", "/api/recados", { texto: "Só pra ti" });
+  await marina.pede("DELETE", "/api/casal");
+  const bruno = await pessoa("Bruno");
+  const convite = async (de: Pessoa, para: Pessoa) => {
+    const novo = (await de.pede("POST", "/api/casal/convite")).corpo.codigo;
+    assert.equal((await para.pede("POST", "/api/casal/convite/aceitar", { codigo: novo })).status, 200);
+  };
+  await convite(caio, bruno);
+  assert.deepEqual((await bruno.pede("GET", "/api/recados")).corpo, []);
+  assert.deepEqual((await caio.pede("GET", "/api/recados")).corpo, []);
+  await caio.pede("DELETE", "/api/casal");
+  // Os mesmos dois de novo, agora com ela chamando: a conversa deles volta.
+  await convite(marina, caio);
+  assert.equal((await caio.pede("GET", "/api/recados")).corpo[0].texto, "Só pra ti");
 });
 
 test("separar no mesmo instante não derruba um par novo, e a ligação antiga por e-mail sai junto", opcoes, async () => {
@@ -232,4 +274,14 @@ test("o casal do convite aparece em /couple, e o WhatsApp de quem veio pelo conv
   const lista = Array.isArray(corpo) ? corpo : corpo.transactions;
   for (const valor of [40, 41]) assert.equal(lista.find((t: any) => t.amount === valor)?.person, "WIFE", String(valor));
   await prisma.whatsAppUser.delete({ where: { id: instancia.id } });
+});
+
+test("gasto que não deu pra anotar vai como recado, e quem escreveu fica sabendo", opcoes, async () => {
+  const { caio, marina, codigo } = await casal();
+  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo });
+  const { corpo } = await marina.pede("POST", "/api/recados", { texto: "gastei -50 no mercado" });
+  assert.equal(corpo.created, false);
+  assert.match(corpo.reply, /não anotei nada/);
+  assert.equal((await caio.pede("GET", "/api/recados")).corpo.at(-1).texto, "gastei -50 no mercado");
+  assert.equal((await marina.pede("POST", "/api/recados", { texto: "Bom dia" })).corpo.reply, undefined);
 });

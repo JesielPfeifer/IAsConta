@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Target } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -15,11 +15,15 @@ import { Balao, Compor, Falas } from '../components/Conversa';
 import { Figure, Loading, Mark, Progresso, Sheet, capitalizar, nomeDoMes, quandoVence } from '../components/ui';
 import { useChat } from '../lib/chat';
 import { usePessoas } from '../lib/pessoas';
+import { useConfirmar } from '../components/ConfirmModal';
+import { useRecados, type Recado } from '../lib/recados';
 
 const reais = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-/** Quantos lançamentos a conversa mostra. O resto fica em Gastos. */
-const QUANTOS = 24;
+/** Quantas mensagens a conversa mostra de cada vez. */
+const QUANTOS = 40;
+
+type Item = { id: string; dia: string; hora: string; gasto?: Transaction; recado?: Recado };
 
 function dia(d: dayjs.Dayjs) {
   if (d.isSame(dayjs(), 'day')) return 'hoje';
@@ -40,6 +44,19 @@ function Gasto({ t }: { t: Transaction }) {
         <span className="money font-bold">{t.type === 'INCOME' ? '+ ' : ''}{reais(Math.abs(t.amount))}</span>
       </span>
     </Balao>
+  );
+}
+
+function RecadoBalao({ r, apagar }: { r: Recado; apagar: () => void }) {
+  const { eu, outro } = usePessoas();
+  return (
+    <div className="group relative">
+      <Balao p={r.meu ? eu : outro}><span className="whitespace-pre-wrap">{r.texto}</span></Balao>
+      <p className={`mt-1 flex items-center gap-2 text-[13.5px] text-ink-2 ${r.meu ? 'justify-end pr-10' : 'pl-10'}`}>
+        <time dateTime={r.createdAt}>{dayjs(r.createdAt).format('HH:mm')}</time>
+        {r.meu && <button type="button" onClick={apagar} className="relative underline underline-offset-2 before:absolute before:-inset-x-3 before:-inset-y-3 hover:text-ink">apagar</button>}
+      </p>
+    </div>
   );
 }
 
@@ -84,15 +101,28 @@ export default function Conversa() {
   const { resumo, meta } = useResumo(mes);
   const saldo = useSaldo();
   const { falas, pensando } = useChat();
+  const { juntos, recados, visto, apagar } = useRecados();
+  const { perguntar, dialogo } = useConfirmar();
   const [ocupada, setOcupada] = useState('');
   const [erro, setErro] = useState('');
   const [paga, setPaga] = useState<{ id: string; name: string } | null>(null);
   const fim = useRef<HTMLDivElement>(null);
 
-  const recentes = useMemo(
-    () => [...transactions].sort((a, b) => a.date.localeCompare(b.date)).slice(-QUANTOS),
-    [transactions]
-  );
+  // Gasto tem só o dia; dentro do dia vale a hora em que ele foi anotado.
+  const itens = useMemo(() => {
+    const lista: Item[] = [
+      ...transactions.map((t) => ({ id: t.id, dia: dayjs(t.date).format('YYYY-MM-DD'), hora: t.createdAt || t.date, gasto: t })),
+      ...recados.map((r) => ({ id: r.id, dia: dayjs(r.createdAt).format('YYYY-MM-DD'), hora: r.createdAt, recado: r })),
+    ];
+    return lista.sort((a, b) => a.dia.localeCompare(b.dia) || a.hora.localeCompare(b.hora));
+  }, [transactions, recados]);
+  // Recado que chegou desde a última vez aparece sempre, mesmo com muita coisa depois dele.
+  const [vistoAoAbrir] = useState(visto);
+  const [quantos, setQuantos] = useState(QUANTOS);
+  const novoMaisAntigo = itens.findIndex((i) => i.recado && !i.recado.meu && i.recado.createdAt > vistoAoAbrir);
+  const mostra = Math.max(quantos, novoMaisAntigo < 0 ? 0 : itens.length - novoMaisAntigo);
+  const recentes = itens.slice(-mostra);
+  const gastosNaTela = recentes.filter((i) => i.gasto).length;
   const atrasadas = contas.filter((b) => quandoVence(b.dueDate).urgencia === 'atrasada');
 
   // Dado novo só rola a tela de quem já estava no fim: quem subiu pra ler fica onde está.
@@ -110,10 +140,31 @@ export default function Conversa() {
     if (el.firstElementChild) olho.observe(el.firstElementChild);
     return () => olho.disconnect();
   }, []);
-  // Conversar com o app sempre leva pro fim.
+  // Escrever, pro app ou pra outra pessoa, sempre leva pro fim. Apagar não.
   useEffect(() => {
     if (falas.length > 0) fim.current?.scrollIntoView({ block: 'end' });
   }, [falas, pensando]);
+  const meuUltimo = [...recados].reverse().find((r) => r.meu)?.createdAt || '';
+  const meuAnterior = useRef('');
+  useEffect(() => {
+    if (meuUltimo > meuAnterior.current) fim.current?.scrollIntoView({ block: 'end' });
+    meuAnterior.current = meuUltimo;
+  }, [meuUltimo]);
+
+  // As mais antigas entram por cima, e o que a pessoa estava lendo fica no lugar.
+  const antes = useRef<{ altura: number; topo: number } | null>(null);
+  function verAntigas() {
+    const el = rolagem.current;
+    if (el) antes.current = { altura: el.scrollHeight, topo: el.scrollTop };
+    noFim.current = false;
+    setQuantos(mostra + QUANTOS);
+  }
+  useLayoutEffect(() => {
+    const el = rolagem.current;
+    if (!el || !antes.current) return;
+    el.scrollTop = antes.current.topo + el.scrollHeight - antes.current.altura;
+    antes.current = null;
+  }, [quantos]);
 
   async function fazer(id: string, acao: () => Promise<unknown>) {
     setOcupada(id);
@@ -135,6 +186,7 @@ export default function Conversa() {
   let ultimoDia = '';
   return (
     <div className="flex min-h-0 flex-1">
+      {dialogo}
       <div className="flex min-w-0 flex-1 flex-col bg-mark-soft">
         <header className="flex items-center justify-between gap-4 bg-ela px-4 py-3 md:px-6">
           <div className="flex items-center gap-3">
@@ -181,17 +233,23 @@ export default function Conversa() {
               </Balao>
             ) : (
               <>
-                {transactions.length > recentes.length && (
+                {juntos && itens.length > recentes.length && (
+                  <button type="button" onClick={verAntigas} className="btn btn-sm self-center">Ver as mais antigas</button>
+                )}
+                {!juntos && transactions.length > gastosNaTela && (
                   <Link to="/transactions" className="btn btn-sm self-center">Ver os {transactions.length} do mês</Link>
                 )}
-                {recentes.map((t) => {
-                  const d = dia(dayjs(t.date));
+                {recentes.map((i) => {
+                  const d = dia(dayjs(i.dia));
                   const separa = d !== ultimoDia;
                   ultimoDia = d;
                   return (
-                    <div key={t.id} className="space-y-3">
+                    <div key={i.id} className="space-y-3">
                       {separa && <p className="text-center"><span className="inline-block rounded-full bg-mark px-3.5 py-1 text-[14px] font-medium text-[#8a2b0d]">{d}</span></p>}
-                      <Gasto t={t} />
+                      {i.gasto && <Gasto t={i.gasto} />}
+                      {i.recado && <RecadoBalao r={i.recado} apagar={async () => {
+                        if (await perguntar({ title: 'Apagar recado', message: 'O recado some pra vocês dois. Depois não dá pra voltar atrás.', confirmLabel: 'Apagar' })) fazer(i.id, () => apagar(i.id));
+                      }} />}
                     </div>
                   );
                 })}
@@ -227,7 +285,7 @@ export default function Conversa() {
           </div>
         </div>
 
-        <div className="px-3 pb-3 pt-1 md:px-6 md:pb-5"><div className="mx-auto max-w-[1280px]"><Compor /></div></div>
+        <div className="px-3 pb-3 pt-1 md:px-6 md:pb-5"><div className="mx-auto max-w-[1280px]"><Compor recados /></div></div>
       </div>
 
       <aside className="hidden w-[340px] shrink-0 space-y-3 overflow-y-auto p-4 xl:block 2xl:w-[372px] largo:w-[640px]">

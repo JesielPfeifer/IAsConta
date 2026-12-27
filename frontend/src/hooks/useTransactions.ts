@@ -14,6 +14,7 @@ export interface Transaction {
   categoryName?: string;
   person?: string;
   date: string;
+  createdAt?: string;
   isShared: boolean;
   source?: string;
   paymentMethod?: string | null;
