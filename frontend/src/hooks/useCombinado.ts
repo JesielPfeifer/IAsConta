@@ -47,7 +47,7 @@ export function useCombinado() {
   const autoSync = usePluggyAutoSync();
   useAutoRefresh(carregar, [], { pollMs: PLUGGY_POLL_MS, enabled: autoSync });
 
-  const pagar = (id: string) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ isPaid: true }) });
+  const pagar = (id: string, paga = true) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ isPaid: paga }) });
   const passar = (id: string, person: string) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ person }) });
 
   return { contas, todas, pronto, erro, pagar, passar };

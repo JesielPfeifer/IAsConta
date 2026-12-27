@@ -6,7 +6,7 @@ import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { PLUGGY_POLL_MS, usePluggyAutoSync } from '../hooks/usePluggyAutoSync';
 import BillForm from '../components/BillForm';
 import ConfirmModal from '../components/ConfirmModal';
-import { CalendarClock, Check, CircleCheck, Pencil, Trash2, X } from 'lucide-react';
+import { CalendarClock, Check, CircleCheck, Pencil, Trash2, Undo2, X } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { Cell, Empty, Field, Figure, Loading, MonthStepper, PageHead, Sheet, OpcoesQuem, Situacao, nomeDoMes, Quem, plural } from '../components/ui';
@@ -46,6 +46,9 @@ interface ForecastCard {
   count: number;
   month: string;
 }
+
+/** Nome e valor, pra ninguém apagar a linha errada. */
+const descreve = (b?: { name: string; amount: number }) => (b ? `${b.name}, de ${formatCurrency(b.amount)},` : 'A linha');
 
 export default function Bills() {
 
@@ -278,7 +281,7 @@ const filteredBills = bills.filter((b) => {
 
   const deleteMessage = Array.isArray(deleteTarget) && deleteTarget.length > 1
     ? `As ${deleteTarget.length} contas marcadas vão ser apagadas. Depois não dá pra voltar atrás.`
-    : 'A conta vai ser apagada. Depois não dá pra voltar atrás.';
+    : `${descreve(bills.find((b) => b.id === String(deleteTarget)))} vai ser apagada. Depois não dá pra voltar atrás.`;
 
   const tabela = (linhas: typeof filteredBills) => (
     <table className="ledger">
@@ -292,13 +295,13 @@ const filteredBills = bills.filter((b) => {
               onChange={() => marcarTodas(linhas)}
             />
           </th>
-          <th className="w-1/2">Conta</th>
-          <th className="hidden @min-[540px]:table-cell">Vence</th>
-          <th className="hidden @min-[780px]:table-cell">De quem</th>
-          <th className="hidden @min-[780px]:table-cell">Parcela</th>
-          <th className="hidden @min-[540px]:table-cell">Situação</th>
-          <th className="num">Valor</th>
-          <th className="num hidden @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
+          <th>Conta</th>
+          <th className="hidden w-[76px] @min-[540px]:table-cell">Vence</th>
+          <th className="hidden w-[116px] @min-[780px]:table-cell">De quem</th>
+          <th className="hidden w-[96px] @min-[780px]:table-cell">Parcela</th>
+          <th className="hidden w-[164px] @min-[540px]:table-cell">Situação</th>
+          <th className="num w-[116px]">Valor</th>
+          <th className="num hidden w-[188px] @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
         </tr>
       </thead>
       <tbody>
@@ -361,6 +364,7 @@ const filteredBills = bills.filter((b) => {
                 </span>
                 <span className="mt-2 flex items-center gap-4 @min-[540px]:hidden">
                   {!b.isPaid && <button type="button" onClick={() => togglePaid(b)} className={`btn btn-sm ${isOverdue ? 'btn-ink' : ''}`}>Paguei</button>}
+                  {b.isPaid && <button type="button" onClick={() => togglePaid(b)} className="link py-1 text-[15px]" aria-label={`${b.name} não foi paga`}>Não paguei</button>}
                   <button type="button" onClick={() => openBillEdit(b)} className="link py-1 text-[15px]" aria-label={`Editar ${b.name}`}>Editar</button>
                 </span>
               </td>
@@ -401,6 +405,11 @@ const filteredBills = bills.filter((b) => {
                   {!b.isPaid && (
                     <button type="button" onClick={() => togglePaid(b)} className={`btn btn-sm mr-1 iasconta-paid-toggle ${isOverdue ? 'btn-ink' : ''}`} title="Marcar como pago">
                       Paguei
+                    </button>
+                  )}
+                  {b.isPaid && (
+                    <button type="button" onClick={() => togglePaid(b)} className="icon-btn" title="Não paguei ainda" aria-label={`${b.name} não foi paga`}>
+                      <Undo2 className="h-4 w-4" />
                     </button>
                   )}
                   <button type="button" onClick={() => openBillEdit(b)} className="icon-btn " title="Editar conta" aria-label={`Editar ${b.name}`}>

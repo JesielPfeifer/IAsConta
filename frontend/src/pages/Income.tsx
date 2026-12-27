@@ -3,7 +3,7 @@ import { api } from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import BillForm from '../components/BillForm';
 import ConfirmModal from '../components/ConfirmModal';
-import { Check, CircleCheck, HandCoins, Trash2, X } from 'lucide-react';
+import { Check, CircleCheck, HandCoins, Trash2, Undo2, X } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { Cell, Empty, Figure, Loading, MonthStepper, PageHead, Sheet, nomeDoMes, Quem, plural } from '../components/ui';
@@ -26,6 +26,9 @@ interface IncomeEntry {
 function formatCurrency(value: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 }
+
+/** Nome e valor, pra ninguém apagar a linha errada. */
+const descreve = (b?: { name: string; amount: number }) => (b ? `${b.name}, de ${formatCurrency(b.amount)},` : 'A linha');
 
 export default function Income() {
 
@@ -149,7 +152,7 @@ export default function Income() {
 
   const deleteMessage = Array.isArray(deleteTarget) && deleteTarget.length > 1
     ? `As ${deleteTarget.length} entradas marcadas vão ser apagadas. Depois não dá pra voltar atrás.`
-    : 'A entrada vai ser apagada. Depois não dá pra voltar atrás.';
+    : `${descreve(entries.find((b) => b.id === String(deleteTarget)))} vai ser apagada. Depois não dá pra voltar atrás.`;
 
   const temParcela = filteredEntries.some((b) => b.totalInstallments > 1);
   const tabela = (linhas: typeof filteredEntries) => (
@@ -164,12 +167,12 @@ export default function Income() {
               onChange={() => marcarTodas(linhas)}
             />
           </th>
-          <th className="w-1/2">De onde vem</th>
-          <th className="hidden @min-[540px]:table-cell">Quando</th>
-          <th className="hidden @min-[640px]:table-cell">De quem</th>
+          <th>De onde vem</th>
+          <th className="hidden w-[84px] @min-[540px]:table-cell">Quando</th>
+          <th className="hidden w-[120px] @min-[640px]:table-cell">De quem</th>
           {temParcela && <th className="hidden @min-[780px]:table-cell">Parcela</th>}
-          <th className="num">Valor</th>
-          <th className="num hidden @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
+          <th className="num w-[116px]">Valor</th>
+          <th className="num hidden w-[148px] @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
         </tr>
       </thead>
       <tbody>
@@ -191,6 +194,9 @@ export default function Income() {
                 </span>
                 {!b.isReceived && (
                   <button type="button" onClick={() => toggleReceived(b)} className="btn btn-sm mt-2 @min-[540px]:!hidden">Recebi</button>
+                )}
+                {b.isReceived && (
+                  <button type="button" onClick={() => toggleReceived(b)} className="link py-1 text-[15px] @min-[540px]:hidden" aria-label={`${b.name} não caiu`}>Não caiu ainda</button>
                 )}
               </td>
               <td className="hidden @min-[540px]:table-cell text-ink-2">{dayjs(b.dueDate).format('DD/MM')}</td>
@@ -224,6 +230,11 @@ export default function Income() {
                   {!b.isReceived && (
                     <button type="button" onClick={() => toggleReceived(b)} className="btn btn-sm mr-1 iasconta-received-toggle" title="Marcar como recebido">
                       Recebi
+                    </button>
+                  )}
+                  {b.isReceived && (
+                    <button type="button" onClick={() => toggleReceived(b)} className="icon-btn" title="Não caiu ainda" aria-label={`${b.name} não caiu`}>
+                      <Undo2 className="h-4 w-4" />
                     </button>
                   )}
                   <button type="button" onClick={() => handleDeleteRequest(b.id)} className="icon-btn icon-btn-due " title="Apagar" aria-label={`Apagar ${b.name}`}>
@@ -280,7 +291,7 @@ export default function Income() {
         </div>
       )}
 
-      {showForm && <BillForm title="Anotar entrada" quem="Quem recebe" onSave={handleSave} onClose={() => setShowForm(false)} />}
+      {showForm && <BillForm cor="entrada" title="Anotar entrada" quem="Quem recebe" onSave={handleSave} onClose={() => setShowForm(false)} />}
 
       {deleteTarget && (
         <ConfirmModal

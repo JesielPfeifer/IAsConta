@@ -94,7 +94,7 @@ export default function Investments() {
           {TYPES.map((type) => {
             const amount = byType[type] || 0;
             return (
-              <Cell key={type} label={<span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${CORES[TYPES.indexOf(type)]}`} />{getTypeLabel(type)}</span>} hint={byType.total > 0 ? `${Math.round((amount / byType.total) * 100)}% do total` : undefined}>
+              <Cell key={type} className="max-sm:last:col-span-2" label={<span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${CORES[TYPES.indexOf(type)]}`} />{getTypeLabel(type)}</span>} hint={byType.total > 0 ? `${Math.round((amount / byType.total) * 100)}% do total` : undefined}>
                 <Figure value={amount} />
               </Cell>
             );
@@ -175,7 +175,7 @@ export default function Investments() {
       </div>
 
       {showModal && (
-        <Dialog title="Anotar aporte" onClose={() => setShowModal(false)}>
+        <Dialog cor="guardado" title="Anotar aporte" onClose={() => setShowModal(false)}>
           <form onSubmit={handleCreate} className="dialog-body space-y-4">
             {erro && <p className="note note-due" role="alert">{erro}</p>}
             <Field label="Onde">
