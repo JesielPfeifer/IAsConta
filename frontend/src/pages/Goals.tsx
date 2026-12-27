@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useGoals, type Goal } from '../hooks/useGoals';
 import { Target, Trash2 } from 'lucide-react';
 import { Dialog, Empty, Field, Loading, PageHead, Progresso, Selo, Sheet, nomeDoMes } from '../components/ui';
+import { useConfirmar } from '../components/ConfirmModal';
 import dayjs from 'dayjs';
 
 function formatCurrency(value: number) {
@@ -27,6 +28,8 @@ interface GoalFormData {
 
 export default function Goals() {
   const { goals, loading, create, remove, upsertMonth } = useGoals();
+  const { perguntar, dialogo } = useConfirmar();
+  const [erro, setErro] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState<GoalFormData>({ name: '', totalAmount: '', targetDate: '' });
   const [saving, setSaving] = useState(false);
@@ -36,6 +39,7 @@ export default function Goals() {
     e.preventDefault();
     if (!form.name || !form.totalAmount) return;
     setSaving(true);
+    setErro('');
     try {
       await create({
         name: form.name,
@@ -44,13 +48,15 @@ export default function Goals() {
       });
       setForm({ name: '', totalAmount: '', targetDate: '' });
       setShowModal(false);
+    } catch (err) {
+      setErro((err as Error).message);
     } finally {
       setSaving(false);
     }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Apagar esta meta? Depois não dá pra voltar atrás.')) return;
+    if (!(await perguntar({ title: 'Apagar a meta', message: 'O que vocês anotaram nela também sai. Depois não dá pra voltar atrás.', confirmLabel: 'Apagar' }))) return;
     await remove(id);
   }
 
@@ -73,6 +79,7 @@ export default function Goals() {
 
   return (
     <div className="space-y-4">
+      {dialogo}
       <PageHead title="Metas">
         <button type="button" onClick={() => setShowModal(true)} className="btn btn-ink">Nova meta</button>
       </PageHead>
@@ -166,6 +173,7 @@ export default function Goals() {
       {showModal && (
         <Dialog title="Nova meta" onClose={() => setShowModal(false)}>
           <form onSubmit={handleCreate} className="dialog-body space-y-4">
+            {erro && <p className="note note-due" role="alert">{erro}</p>}
             <Field label="Pra quê?">
               <input type="text" placeholder="Viagem" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="input" required autoFocus />
             </Field>

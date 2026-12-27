@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import { Dialog } from './ui';
 
 interface Props {
@@ -28,4 +29,16 @@ export default function ConfirmModal({
       </div>
     </Dialog>
   );
+}
+
+/** Pergunta com o diálogo do app, no lugar do confirm() do navegador: `if (!(await perguntar({...}))) return`. */
+export function useConfirmar() {
+  const [aberta, setAberta] = useState<{ title: string; message: string; confirmLabel: string; responder: (sim: boolean) => void } | null>(null);
+  const perguntar = useCallback((p: { title: string; message: string; confirmLabel: string }) =>
+    new Promise<boolean>((responder) => setAberta({ ...p, responder })), []);
+  const fechar = (sim: boolean) => { aberta?.responder(sim); setAberta(null); };
+  const dialogo = aberta && (
+    <ConfirmModal title={aberta.title} message={aberta.message} confirmLabel={aberta.confirmLabel} onConfirm={() => fechar(true)} onCancel={() => fechar(false)} />
+  );
+  return { perguntar, dialogo };
 }

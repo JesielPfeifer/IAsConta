@@ -136,9 +136,6 @@ export default function Conversa() {
         {pronto && (todas.length > 0 || !erroContas) && (
           <div className="max-h-[42dvh] shrink-0 overflow-y-auto px-3 pb-1 pt-3 md:px-6 md:pt-4"><div className="mx-auto max-w-[1280px]"><Semana contas={todas} /></div></div>
         )}
-        {pronto && erroContas && todas.length === 0 && (
-          <p className="note note-due mx-3 mt-3 shrink-0 md:mx-6 xl:hidden" role="alert">Não deu pra buscar as contas agora.</p>
-        )}
 
         <div
           className="esmaece min-h-0 flex-1 overflow-y-auto px-3 md:px-6"

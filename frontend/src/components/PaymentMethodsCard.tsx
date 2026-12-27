@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { CreditCard, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { Loading, Sheet } from './ui';
+import { useConfirmar } from './ConfirmModal';
 
 interface PaymentMethod {
   id: string;
@@ -61,6 +62,7 @@ function MethodRow({ m, editing, busyId, onStartEdit, onRename, onCancelEdit, on
 }
 
 export default function PaymentMethodsCard() {
+  const { perguntar, dialogo } = useConfirmar();
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
@@ -146,7 +148,7 @@ export default function PaymentMethodsCard() {
   }
 
   async function handleDelete(id: string, name: string) {
-    if (!window.confirm(`Apagar ${name}?`)) return;
+    if (!(await perguntar({ title: `Apagar ${name}`, message: 'Sai da lista de formas de pagamento.', confirmLabel: 'Apagar' }))) return;
     setBusyId(id);
     try {
       await api(`/api/payment-methods/${id}`, { method: 'DELETE' });
@@ -184,6 +186,7 @@ export default function PaymentMethodsCard() {
 
   return (
     <Sheet title="Cartões e formas de pagamento" cor="conta" Icon={CreditCard}>
+      {dialogo}
       <p className="mb-4 max-w-[62ch] text-ink-2">
         Compra no cartão vai pra fatura. Débito, dinheiro e PIX saem da conta na hora.
       </p>

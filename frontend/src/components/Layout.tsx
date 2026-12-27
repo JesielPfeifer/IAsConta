@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ArrowLeftRight, Ellipsis, House, MessageCircle, Plus, ReceiptText, Target, type LucideIcon } from 'lucide-react';
 import { api } from '../api/client';
 import { ChatProvider } from '../lib/chat';
+import Aviso from './Aviso';
 import Lateral from './Lateral';
 import TransactionForm from './TransactionForm';
 import { MAIS, Mark, corDaTela } from './ui';
@@ -21,6 +22,7 @@ const RODAPE = MENU.filter((m) => m.to !== '/mes' && m.to !== '/transactions');
 export default function Layout() {
   const { pathname } = useLocation();
   const [anotando, setAnotando] = useState(false);
+  const [vez, setVez] = useState(0);
   const naConversa = pathname === '/conversa';
   const emMais = pathname === '/mais' || MAIS.some((m) => m.to === pathname);
   const emMaisNoCelular = emMais || pathname === '/mes' || pathname === '/transactions';
@@ -52,10 +54,11 @@ export default function Layout() {
         </nav>
 
         <div className="flex min-w-0 flex-1 flex-col pt-topo">
+          <Aviso onTentar={() => setVez((v) => v + 1)} />
           {naConversa ? (
-            <main data-cor="conversa" className="flex min-h-0 flex-1 flex-col"><Outlet /></main>
+            <main key={vez} data-cor="conversa" className="flex min-h-0 flex-1 flex-col"><Outlet /></main>
           ) : (
-            <main data-cor={corDaTela(pathname)} className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-4 md:px-6 md:pt-5">
+            <main key={vez} data-cor={corDaTela(pathname)} className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-4 md:px-6 md:pt-5">
               <div className="mx-auto max-w-[2200px]"><Outlet /></div>
             </main>
           )}

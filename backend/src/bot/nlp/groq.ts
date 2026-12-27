@@ -74,7 +74,8 @@ function normalizeParsed(raw: any): ParsedTransaction {
   if (typeof raw.amount === 'number') {
     amount = raw.amount;
   } else if (typeof raw.amount === 'string') {
-    const cleaned = raw.amount.replace(/\./g, '').replace(',', '.');
+    const texto = raw.amount.trim();
+    const cleaned = /^\d+\.\d{1,2}$/.test(texto) ? texto : texto.replace(/\./g, '').replace(',', '.');
     amount = parseFloat(cleaned);
     if (isNaN(amount)) amount = null;
   }

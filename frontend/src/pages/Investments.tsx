@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useInvestments } from '../hooks/useInvestments';
 import { History, TableProperties, Trash2 } from 'lucide-react';
 import { Cell, Dialog, Empty, Field, Figure, Loading, PageHead, Sheet } from '../components/ui';
+import { useConfirmar } from '../components/ConfirmModal';
 import dayjs from 'dayjs';
 
 function formatCurrency(value: number) {
@@ -32,6 +33,8 @@ interface InvestmentForm {
 
 export default function Investments() {
   const { investments, byType, byMonth, loading, create, remove } = useInvestments();
+  const { perguntar, dialogo } = useConfirmar();
+  const [erro, setErro] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState<InvestmentForm>({
     type: 'RENDA_FIXA',
@@ -45,6 +48,7 @@ export default function Investments() {
     e.preventDefault();
     if (!form.amount || !form.month) return;
     setSaving(true);
+    setErro('');
     try {
       await create({
         type: form.type,
@@ -59,13 +63,15 @@ export default function Investments() {
         date: dayjs().format('YYYY-MM-DD'),
       });
       setShowModal(false);
+    } catch (err) {
+      setErro((err as Error).message);
     } finally {
       setSaving(false);
     }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Apagar este aporte? Depois não dá pra voltar atrás.')) return;
+    if (!(await perguntar({ title: 'Apagar o aporte', message: 'Ele sai do total guardado. Depois não dá pra voltar atrás.', confirmLabel: 'Apagar' }))) return;
     await remove(id);
   }
 
@@ -75,6 +81,7 @@ export default function Investments() {
 
   return (
     <div className="space-y-4">
+      {dialogo}
       <PageHead title="Investimentos">
         <button type="button" onClick={() => setShowModal(true)} className="btn btn-ink">Anotar aporte</button>
       </PageHead>
@@ -170,6 +177,7 @@ export default function Investments() {
       {showModal && (
         <Dialog title="Anotar aporte" onClose={() => setShowModal(false)}>
           <form onSubmit={handleCreate} className="dialog-body space-y-4">
+            {erro && <p className="note note-due" role="alert">{erro}</p>}
             <Field label="Onde">
               <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="input">
                 {TYPES.map((t) => (

@@ -25,9 +25,9 @@ function parseNubankAmount(value: string): number | null {
   const isNegative = trimmed.startsWith('-');
   trimmed = trimmed.replace(/^-/, '').trim();
 
-  // Remove separador de milhar (pontos) e troca virgula por ponto
-  // Ex: "1.950,00" -> "1950.00"
-  let numericStr = trimmed.replace(/\./g, '').replace(',', '.');
+  // O arquivo do Nubank vem com ponto no centavo ("120.50"). Sem isso, viraria
+  // R$ 12.050,00. Já "1.950,00" tem ponto de milhar e vírgula no centavo.
+  const numericStr = /^\d+\.\d{1,2}$/.test(trimmed) ? trimmed : trimmed.replace(/\./g, '').replace(',', '.');
 
   const parsed = parseFloat(numericStr);
   if (isNaN(parsed)) return null;

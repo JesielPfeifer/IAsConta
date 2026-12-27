@@ -5,6 +5,19 @@ const API_URL = import.meta.env.VITE_API_URL || '';
 // sem precisar recarregar a página (ex.: edicao via ChatBot ou outra tela).
 export const DATA_CHANGED_EVENT = 'iasconta:data-changed';
 
+/** Uma busca falhou ou voltou a funcionar. O Aviso usa isso pra não deixar zero na tela passar por verdade. */
+export const BUSCA_EVENT = 'iasconta:busca';
+
+export class ErroApi extends Error {
+  constructor(message: string, readonly metodo: string) { super(message); }
+}
+
+function avisar(path: string, ok: boolean) {
+  // O banco tem aviso próprio em Mês e em Configuração.
+  if (path.startsWith('/api/pluggy') || path.startsWith('/api/auth')) return;
+  window.dispatchEvent(new CustomEvent(BUSCA_EVENT, { detail: { rota: path.split('?')[0], ok } }));
+}
+
 export interface ApiOptions extends RequestInit {
   /** Em 401, não redireciona para /login (ex.: sondagem inicial de sessão). */
   skipAuthRedirect?: boolean;
@@ -20,17 +33,24 @@ export async function api<T = any>(path: string, options: ApiOptions = {}): Prom
   };
   // Sessao via cookie httpOnly (JWT de 30 min, deslizante) — o navegador
   // envia o cookie automaticamente em requisicoes same-origin.
-  const res = await fetch(`${API_URL}${path}`, { ...fetchOptions, headers, credentials: 'same-origin' });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { ...fetchOptions, headers, credentials: 'same-origin' });
+  } catch {
+    if (method === 'GET' && !skipAuthRedirect) avisar(path, false);
+    throw new ErroApi('Sem conexão com o servidor. Tenta de novo.', method);
+  }
+  if (method === 'GET' && !skipAuthRedirect && res.status !== 401) avisar(path, res.status < 500);
 
   if (res.status === 401 && !skipAuthRedirect && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/register')) {
     if (window.location.pathname !== '/login') window.location.href = '/login';
-    throw new Error('Sessao expirada');
+    throw new ErroApi('A sessão expirou. Entra de novo.', 'GET');
   }
 
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    const message = body?.error || body?.message || 'Erro de conexao';
-    throw new Error(message);
+    const message = body?.error || body?.message || 'Não deu certo agora. Tenta de novo.';
+    throw new ErroApi(message, method);
   }
 
   // Qualquer mutacao bem-sucedida invalida os dados em cache de todas as telas.

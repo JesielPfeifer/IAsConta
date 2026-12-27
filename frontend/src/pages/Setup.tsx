@@ -7,6 +7,7 @@ import PaymentMethodsCard from '../components/PaymentMethodsCard';
 import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { Field, Loading, PageHead, Sheet } from '../components/ui';
+import { useConfirmar } from '../components/ConfirmModal';
 
 interface UserSettings {
   groqApiKey: string;
@@ -39,6 +40,7 @@ const EMPTY: UserSettings = {
 export default function Setup() {
   const { user } = useAuth();
   const convidado = user?.casal?.papel === 'convidado';
+  const { perguntar, dialogo } = useConfirmar();
 
   // ── Onboarding interativo (primeira visita) ──
   const onboarding = useOnboarding('setup', [
@@ -147,7 +149,7 @@ export default function Setup() {
 
   // Delete instance
   async function handleUnlink() {
-    if (!confirm('Desvincular o WhatsApp? Pra usar de novo, vai ser preciso ler outro QR Code.')) return;
+    if (!(await perguntar({ title: 'Desligar o WhatsApp', message: 'Pra usar de novo, vai ser preciso ler outro QR Code.', confirmLabel: 'Desligar' }))) return;
     try {
       await api('/api/whatsapp-users', { method: 'DELETE' });
       setQrcode(null);
@@ -204,6 +206,7 @@ export default function Setup() {
   return (
     <div className="space-y-4">
       {onboarding}
+      {dialogo}
       <PageHead title="Configuração" />
 
       <div className="mosaico">
