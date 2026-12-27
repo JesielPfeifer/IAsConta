@@ -363,7 +363,7 @@ const filteredBills = bills.filter((b) => {
                   {status}
                 </span>
                 <span className="mt-2 flex items-center gap-4 @min-[540px]:hidden">
-                  {!b.isPaid && <button type="button" onClick={() => togglePaid(b)} className={`btn btn-sm ${isOverdue ? 'btn-ink' : ''}`}>Paguei</button>}
+                  {!b.isPaid && <button type="button" aria-label={`Paguei ${b.name}`} onClick={() => togglePaid(b)} className={`btn btn-sm ${isOverdue ? 'btn-ink' : ''}`}>Paguei</button>}
                   {b.isPaid && <button type="button" onClick={() => togglePaid(b)} className="link py-1 text-[15px]" aria-label={`${b.name} não foi paga`}>Não paguei</button>}
                   <button type="button" onClick={() => openBillEdit(b)} className="link py-1 text-[15px]" aria-label={`Editar ${b.name}`}>Editar</button>
                 </span>
@@ -403,7 +403,7 @@ const filteredBills = bills.filter((b) => {
               <td className="num hidden @min-[540px]:table-cell">
                 <span className="flex items-center justify-end gap-0.5">
                   {!b.isPaid && (
-                    <button type="button" onClick={() => togglePaid(b)} className={`btn btn-sm mr-1 iasconta-paid-toggle ${isOverdue ? 'btn-ink' : ''}`} title="Marcar como pago">
+                    <button type="button" aria-label={`Paguei ${b.name}`} onClick={() => togglePaid(b)} className={`btn btn-sm mr-1 iasconta-paid-toggle ${isOverdue ? 'btn-ink' : ''}`} title="Marcar como pago">
                       Paguei
                     </button>
                   )}
