@@ -272,7 +272,9 @@ export function Cell({ label, children, hint, className = '', cor, forte = false
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
+/** `dentro`: bloco vazio no meio de uma tela com outros blocos, só o texto. */
+export function Empty({ children, dentro }: { children: ReactNode; dentro?: boolean }) {
+  if (dentro) return <p className="px-4 py-5 text-ink-2">{children}</p>;
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-7 text-center text-ink-2">
       <Dupla size={72} />
