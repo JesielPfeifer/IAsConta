@@ -73,6 +73,7 @@ export default function Conversa() {
   const { falas, pensando } = useChat();
   const [ocupada, setOcupada] = useState('');
   const [erro, setErro] = useState('');
+  const [paga, setPaga] = useState<{ id: string; name: string } | null>(null);
   const fim = useRef<HTMLDivElement>(null);
 
   const recentes = useMemo(
@@ -179,7 +180,7 @@ export default function Conversa() {
                   <p className="text-[18px] font-semibold">{b.name} {texto}.</p>
                   <p className="text-ink-2">{reais(b.amount)}{minha ? ', e tá contigo.' : delaOuDele ? `, e tá com ${pessoas.nomeOutro}.` : ', da casa.'}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" disabled={ocupada === b.id} onClick={() => fazer(b.id, () => pagar(b.id))} className="btn btn-ink">Paguei</button>
+                    <button type="button" disabled={ocupada === b.id} onClick={() => fazer(b.id, async () => { await pagar(b.id); setPaga(b); })} className="btn btn-ink">Paguei</button>
                     <button type="button" disabled={ocupada === b.id || !pessoas.certo} onClick={() => fazer(b.id, () => passar(b.id, delaOuDele ? pessoas.eu : pessoas.outro))} className="btn">
                       {delaOuDele ? 'Deixa comigo' : `Passar pra ${pessoas.nomeOutro}`}
                     </button>
@@ -187,6 +188,12 @@ export default function Conversa() {
                 </div>
               );
             })}
+            {paga && (
+              <p className="note note-paid flex flex-wrap items-center justify-between gap-x-4 gap-y-2" role="status">
+                {paga.name} foi pras pagas.
+                <button type="button" disabled={ocupada === paga.id} onClick={() => fazer(paga.id, async () => { await pagar(paga.id, false); setPaga(null); })} className="btn btn-sm">Desfazer</button>
+              </p>
+            )}
             {erro && <p className="note note-due" role="alert">{erro}</p>}
             <Falas />
             <div ref={fim} />

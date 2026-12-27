@@ -65,7 +65,7 @@ export default function Aviso({ falhas, onTentar }: { falhas: ReturnType<typeof 
       )}
       {semDados && (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-6 text-center" role="alert">
-          <Dupla size={120} contorno="#f2edea" />
+          <Dupla size={120} contorno="#f2edea" seria />
           <div className="max-w-[34ch]">
             <h1 className="text-xl font-bold">Não consegui buscar os dados agora.</h1>
             <p className="mt-1.5 text-ink-2">Nada foi perdido. Confere a internet e tenta de novo.</p>

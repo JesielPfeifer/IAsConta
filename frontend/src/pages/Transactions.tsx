@@ -245,7 +245,10 @@ export default function Transactions() {
 
   const deleteMessage = Array.isArray(deleteTarget) && deleteTarget.length > 1
     ? `Os ${deleteTarget.length} lançamentos marcados vão ser apagados. Depois não dá pra voltar atrás.`
-    : 'O lançamento vai ser apagado. Depois não dá pra voltar atrás.';
+    : (() => {
+      const t = transactions.find((x) => x.id === String(deleteTarget));
+      return `${t ? `${t.description}, de ${formatCurrency(Math.abs(t.amount))},` : 'O lançamento'} vai ser apagado. Depois não dá pra voltar atrás.`;
+    })();
 
   const typeOptions = [
     { value: '', label: 'Entradas e saídas' },

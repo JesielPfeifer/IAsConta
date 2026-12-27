@@ -204,7 +204,7 @@ export default function FileImport({ onClose, onSuccess }: Props) {
 
   if (summary) {
     return (
-      <Dialog title="Fatura importada" onClose={onClose}>
+      <Dialog cor="gasto" title="Fatura importada" onClose={onClose}>
         <div className="dialog-body">
           <dl className="border-t border-line">
             <Row label="Lançamentos" value={summary.transactions} />
@@ -221,7 +221,7 @@ export default function FileImport({ onClose, onSuccess }: Props) {
   }
 
   return (
-    <Dialog title="Importar fatura" onClose={onClose}>
+    <Dialog cor="gasto" title="Importar fatura" onClose={onClose}>
       <div className="dialog-body space-y-4">
         {!file ? (
           <button

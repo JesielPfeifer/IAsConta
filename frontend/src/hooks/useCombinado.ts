@@ -46,7 +46,7 @@ export function useCombinado() {
   }, []);
   useAutoRefresh(carregar, [], useAtualizacao());
 
-  const pagar = (id: string) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ isPaid: true }) });
+  const pagar = (id: string, paga = true) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ isPaid: paga }) });
   const passar = (id: string, person: string) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ person }) });
 
   return { contas, todas, pronto, erro, pagar, passar };

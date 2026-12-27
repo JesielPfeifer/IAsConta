@@ -10,6 +10,7 @@ interface Category {
 
 interface Props {
   title?: string;
+  cor?: 'conta' | 'entrada';
   quem?: string;
   onSave: (data: {
     name: string;
@@ -23,7 +24,7 @@ interface Props {
   onClose: () => void;
 }
 
-export default function BillForm({ title = 'Nova conta', quem = 'Quem paga', onSave, onClose }: Props) {
+export default function BillForm({ title = 'Nova conta', cor = 'conta', quem = 'Quem paga', onSave, onClose }: Props) {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [dueDate, setDueDate] = useState(dayjs().format('YYYY-MM-DD'));
@@ -62,7 +63,7 @@ export default function BillForm({ title = 'Nova conta', quem = 'Quem paga', onS
   }
 
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog cor={cor} title={title} onClose={onClose}>
       <form onSubmit={handleSubmit} className="dialog-body space-y-4">
         {error && <div className="note note-due" role="alert">{error}</div>}
         <Field label="Nome">
