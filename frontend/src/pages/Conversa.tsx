@@ -51,7 +51,7 @@ function RecadoBalao({ r, apagar }: { r: Recado; apagar: () => void }) {
     <div className="group relative">
       <Balao p={r.meu ? eu : outro}><span className="whitespace-pre-wrap">{r.texto}</span></Balao>
       <p className={`mt-1 flex items-center gap-2 text-[13.5px] text-ink-2 ${r.meu ? 'justify-end pr-10' : 'pl-10'}`}>
-        {dayjs(r.createdAt).format('HH:mm')}
+        <time dateTime={r.createdAt}>{dayjs(r.createdAt).format('HH:mm')}</time>
         {r.meu && <button type="button" onClick={apagar} className="underline underline-offset-2 hover:text-ink">apagar</button>}
       </p>
     </div>
