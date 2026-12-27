@@ -81,7 +81,7 @@ test("aceitar o convite junta os dados, e separar devolve os de cada um", opcoes
   await marina.gasta(30, "Antigo da Marina");
   assert.deepEqual(await marina.gastos(), ["Antigo da Marina"]);
 
-  assert.equal((await marina.pede("POST", "/api/casal/convite/aceitar", { codigo, person: "WIFE" })).status, 200);
+  assert.equal((await marina.pede("POST", "/api/casal/convite/aceitar", { codigo })).status, 200);
   await marina.gasta(50, "Da Marina junto");
   assert.deepEqual(await marina.gastos(), ["Da Marina junto", "Do Caio"]);
   assert.deepEqual(await caio.gastos(), ["Da Marina junto", "Do Caio"]);
@@ -104,7 +104,7 @@ test("aceitar o convite junta os dados, e separar devolve os de cada um", opcoes
 
 test("o gasto escrito na conversa sai no nome de quem escreveu", opcoes, async () => {
   const { caio, marina, codigo } = await casal();
-  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo, person: "WIFE" });
+  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo });
   await marina.pede("POST", "/api/chat", { message: "gastei 40 na farmácia" });
   await caio.pede("POST", "/api/chat", { message: "gastei 60 no posto" });
   const { corpo } = await caio.pede("GET", "/api/transactions");
@@ -119,26 +119,26 @@ test("o convite serve uma vez, só para outra pessoa, e pode ser cancelado", opc
   const visita = new Pessoa("Visita");
 
   const visto = await visita.pede("POST", "/api/casal/convite/ver", { codigo });
-  assert.deepEqual(visto.corpo, { de: "Caio", ele: "", ela: "" });
-  assert.equal((await caio.pede("POST", "/api/casal/convite/aceitar", { codigo, person: "WIFE" })).status, 400);
+  assert.deepEqual(visto.corpo, { de: "Caio", tu: "" });
+  assert.equal((await caio.pede("POST", "/api/casal/convite/aceitar", { codigo })).status, 400);
 
-  const [a, b] = await Promise.all([marina, terceiro].map((p) => p.pede("POST", "/api/casal/convite/aceitar", { codigo, person: "WIFE" })));
+  const [a, b] = await Promise.all([marina, terceiro].map((p) => p.pede("POST", "/api/casal/convite/aceitar", { codigo })));
   assert.equal([a.status, b.status].filter((s) => s === 200).length, 1, `${a.status} ${b.status}`);
   assert.equal((await visita.pede("POST", "/api/casal/convite/ver", { codigo })).status, 404);
   assert.equal((await caio.pede("POST", "/api/casal/convite")).status, 409);
 
   const outro = await casal();
   await outro.caio.pede("DELETE", "/api/casal/convite");
-  assert.equal((await outro.marina.pede("POST", "/api/casal/convite/aceitar", { codigo: outro.codigo, person: "WIFE" })).status, 404);
+  assert.equal((await outro.marina.pede("POST", "/api/casal/convite/aceitar", { codigo: outro.codigo })).status, 404);
   const primeiro = (await outro.caio.pede("POST", "/api/casal/convite")).corpo.codigo;
   await outro.caio.pede("POST", "/api/casal/convite");
-  assert.equal((await outro.marina.pede("POST", "/api/casal/convite/aceitar", { codigo: primeiro, person: "WIFE" })).status, 404);
+  assert.equal((await outro.marina.pede("POST", "/api/casal/convite/aceitar", { codigo: primeiro })).status, 404);
 });
 
 test("quem veio pelo convite não vê nem troca as chaves", opcoes, async () => {
   const { caio, marina, codigo } = await casal();
   await caio.pede("PUT", "/api/settings", { groqApiKey: "chave-secreta", telegramToken: "token-secreto", pluggyClientId: "id-secreto" });
-  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo, person: "WIFE" });
+  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo });
 
   const vista = await marina.pede("GET", "/api/settings");
   assert.doesNotMatch(JSON.stringify(vista.corpo), /secret[ao]/);
@@ -156,9 +156,43 @@ test("quem veio pelo convite não vê nem troca as chaves", opcoes, async () => 
 test("quem não está no casal continua sem ver nada", opcoes, async () => {
   const { caio, marina, codigo } = await casal();
   const bruno = await pessoa("Bruno");
-  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo, person: "WIFE" });
+  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo });
   await caio.gasta(10, "Só do casal");
   assert.deepEqual(await bruno.gastos(), []);
   assert.equal((await bruno.pede("DELETE", "/api/casal")).status, 409);
   assert.equal((await new Pessoa("Sem login").pede("GET", "/api/casal")).status, 401);
+});
+
+test("o que já foi anotado continua de quem anotou, e separar limpa o lado", opcoes, async () => {
+  const ana = await pessoa("Ana");
+  const beto = await pessoa("Beto");
+  await ana.pede("POST", "/api/chat", { message: "gastei 70 na farmácia" });
+  const { codigo } = (await ana.pede("POST", "/api/casal/convite")).corpo;
+  assert.equal((await beto.pede("POST", "/api/casal/convite/aceitar", { codigo })).status, 200);
+  const deAna = (await ana.pede("GET", "/api/users/me")).corpo.person;
+  const { corpo } = await beto.pede("GET", "/api/transactions");
+  assert.equal((Array.isArray(corpo) ? corpo : corpo.transactions)[0].person, deAna);
+  assert.notEqual((await beto.pede("GET", "/api/users/me")).corpo.person, deAna);
+  await beto.pede("DELETE", "/api/casal");
+  for (const p of [ana, beto]) assert.equal((await p.pede("GET", "/api/users/me")).corpo.person, null);
+
+  // Com os nomes já postos em Configuração, vale o lado de cada nome.
+  await ana.pede("PUT", "/api/settings", { husbandName: "Beto", wifeName: "Ana" });
+  const outro = (await ana.pede("POST", "/api/casal/convite")).corpo.codigo;
+  assert.deepEqual((await beto.pede("POST", "/api/casal/convite/ver", { codigo: outro })).corpo, { de: "Ana", tu: "Beto" });
+  await beto.pede("POST", "/api/casal/convite/aceitar", { codigo: outro });
+  assert.equal((await beto.pede("GET", "/api/users/me")).corpo.person, "HUSBAND");
+});
+
+test("aceites cruzados não formam corrente nem derrubam o servidor", opcoes, async () => {
+  for (let i = 0; i < 5; i++) {
+    const [x, y, z] = await Promise.all(["Xavier", "Ivo", "Zeca"].map((n) => pessoa(n)));
+    const [deX, deZ] = await Promise.all([x, z].map(async (p) => (await p.pede("POST", "/api/casal/convite")).corpo.codigo));
+    const [a, b] = await Promise.all([
+      y.pede("POST", "/api/casal/convite/aceitar", { codigo: deX }),
+      x.pede("POST", "/api/casal/convite/aceitar", { codigo: deZ }),
+    ]);
+    assert.ok([a, b].every((r) => [200, 404, 409].includes(r.status)), `${a.status} ${b.status}`);
+    assert.ok([a, b].filter((r) => r.status === 200).length <= 1, `${a.status} ${b.status}`);
+  }
 });

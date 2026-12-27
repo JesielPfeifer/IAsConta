@@ -24,4 +24,15 @@ export function novoConvite() {
   return { codigo, hash: hashDoConvite(codigo), expiraEm: new Date(Date.now() + CONVITE_DIAS * 86_400_000) };
 }
 
+/**
+ * De que lado fica quem é dono dos dados. A mesma regra da tela (lib/pessoas.tsx):
+ * o que já foi anotado foi anotado assim, então o convidado ocupa sempre o outro
+ * lado e ninguém herda o gasto do outro.
+ */
+export function ladoDoDono(dono: { name: string; settings?: { husbandName: string | null; wifeName: string | null } | null }): "HUSBAND" | "WIFE" {
+  const igual = (a: string, b: string) => Boolean(a && b) && a.localeCompare(b, "pt-BR", { sensitivity: "base" }) === 0;
+  const eu = primeiroNome(dono.name);
+  return igual(primeiroNome(dono.settings?.wifeName), eu) && !igual(primeiroNome(dono.settings?.husbandName), eu) ? "WIFE" : "HUSBAND";
+}
+
 export const primeiroNome = (nome?: string | null) => (nome || "").trim().split(/\s+/)[0] || "";

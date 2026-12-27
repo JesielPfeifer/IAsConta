@@ -3,14 +3,13 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { logger } from "../../lib/logger.js";
-import { hashDoConvite, novoConvite, primeiroNome } from "../../lib/casal.js";
+import { hashDoConvite, ladoDoDono, novoConvite, primeiroNome } from "../../lib/casal.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { rateLimitMiddleware } from "../middleware/security.js";
 
 const router = Router();
 
 const codigoSchema = z.object({ codigo: z.string().min(20).max(100) });
-const aceitarSchema = codigoSchema.extend({ person: z.enum(["HUSBAND", "WIFE"]) });
 
 class Recusa extends Error {
   constructor(public status: number, message: string) {
@@ -26,6 +25,9 @@ function responderErro(res: Response, err: unknown) {
   } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
     // Dois aceites ao mesmo tempo: o índice único deixa passar só um.
     res.status(409).json({ error: "Esse convite já foi usado." });
+  } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
+    // Dois aceites cruzados: o banco deixou passar um e desfez o outro.
+    res.status(409).json({ error: "Alguém aceitou um convite ao mesmo tempo. Tenta de novo." });
   } else {
     logger.error("[casal] erro:", err);
     res.status(500).json({ error: "Erro interno" });
@@ -56,8 +58,7 @@ router.post("/convite/ver", rateLimitMiddleware, async (req: Request, res: Respo
     const dono = await buscarConvite(codigo);
     res.json({
       de: primeiroNome(dono.name),
-      ele: primeiroNome(dono.settings?.husbandName),
-      ela: primeiroNome(dono.settings?.wifeName),
+      tu: primeiroNome(ladoDoDono(dono) === "HUSBAND" ? dono.settings?.wifeName : dono.settings?.husbandName),
     });
   } catch (err) {
     responderErro(res, err);
@@ -114,10 +115,12 @@ router.delete("/convite", async (req: Request, res: Response) => {
 
 router.post("/convite/aceitar", async (req: Request, res: Response) => {
   try {
-    const { codigo, person } = aceitarSchema.parse(req.body);
+    const { codigo } = codigoSchema.parse(req.body);
     const login = req.login!;
     const dono = await buscarConvite(codigo);
     if (dono.id === login.id) throw new Recusa(400, "Esse link é pra outra pessoa abrir, com o login dela.");
+    const lado = ladoDoDono(dono);
+    const person = lado === "HUSBAND" ? "WIFE" : "HUSBAND";
 
     await prisma.$transaction(async (tx) => {
       const eu = await tx.user.findUniqueOrThrow({
@@ -129,7 +132,7 @@ router.post("/convite/aceitar", async (req: Request, res: Response) => {
       // Consome o convite: se outro aceite chegou antes, nenhuma linha casa.
       const usado = await tx.user.updateMany({
         where: { id: dono.id, inviteCodeHash: hashDoConvite(codigo), inviteExpiresAt: { gt: new Date() }, householdOwnerId: null },
-        data: { inviteCodeHash: null, inviteExpiresAt: null, person: person === "WIFE" ? "HUSBAND" : "WIFE" },
+        data: { inviteCodeHash: null, inviteExpiresAt: null, person: lado },
       });
       if (usado.count !== 1) throw new Recusa(404, CONVITE_INVALIDO);
       await tx.user.update({
@@ -143,7 +146,7 @@ router.post("/convite/aceitar", async (req: Request, res: Response) => {
         wifeName: dono.settings?.wifeName || primeiroNome(person === "WIFE" ? login.name : dono.name),
       };
       await tx.userSettings.upsert({ where: { userId: dono.id }, update: nomes, create: { userId: dono.id, ...nomes } });
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     res.json({ ok: true });
   } catch (err) {
     responderErro(res, err);
@@ -154,11 +157,15 @@ router.post("/convite/aceitar", async (req: Request, res: Response) => {
 router.delete("/", async (req: Request, res: Response) => {
   try {
     const id = req.login!.id;
-    const { count } = await prisma.user.updateMany({
+    const convidado = await prisma.user.findFirst({
       where: { OR: [{ id, householdOwnerId: { not: null } }, { householdOwnerId: id }] },
-      data: { householdOwnerId: null },
+      select: { id: true, householdOwnerId: true },
     });
-    if (count === 0) throw new Recusa(409, "Tu não tá dividindo as contas com ninguém.");
+    if (!convidado) throw new Recusa(409, "Tu não tá dividindo as contas com ninguém.");
+    await prisma.user.updateMany({
+      where: { id: { in: [convidado.id, convidado.householdOwnerId!] } },
+      data: { householdOwnerId: null, person: null },
+    });
     res.json({ ok: true });
   } catch (err) {
     responderErro(res, err);

@@ -59,7 +59,7 @@ export function useAutoRefresh(
   // também busca de novo: o que está na tela pode ter horas.
   useEffect(() => {
     const aoVoltar = () => {
-      if (document.visibilityState === 'visible') polled.current();
+      if (document.visibilityState === 'visible') rodar(polled.current);
     };
     document.addEventListener('visibilitychange', aoVoltar);
     return () => document.removeEventListener('visibilitychange', aoVoltar);

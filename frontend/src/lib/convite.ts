@@ -24,7 +24,8 @@ export function esquecerConvite() {
 
 export const linkDoConvite = (codigo: string) => `${window.location.origin}/convite#${codigo}`;
 
-export interface Convite { de: string; ele: string; ela: string }
+/** `tu`: o nome que a outra pessoa já pôs pra quem recebeu o link, se pôs. */
+export interface Convite { de: string; tu: string }
 
 export const verConvite = (codigo: string) =>
   api<Convite>('/api/casal/convite/ver', { method: 'POST', body: JSON.stringify({ codigo }), skipAuthRedirect: true });

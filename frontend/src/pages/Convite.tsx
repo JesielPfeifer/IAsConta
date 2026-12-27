@@ -25,11 +25,11 @@ export default function Convite() {
     verConvite(codigo).then(setConvite).catch((e: Error) => { setErro(e.message); esquecerConvite(); });
   }, [codigo]);
 
-  async function aceitar(person: 'HUSBAND' | 'WIFE') {
+  async function aceitar() {
     setAceitando(true);
     setErro('');
     try {
-      await api('/api/casal/convite/aceitar', { method: 'POST', body: JSON.stringify({ codigo, person }) });
+      await api('/api/casal/convite/aceitar', { method: 'POST', body: JSON.stringify({ codigo }) });
       esquecerConvite();
       await atualizar();
       navigate('/conversa', { replace: true });
@@ -70,11 +70,8 @@ export default function Convite() {
                 {erro && <p className="note note-due mt-3" role="alert">{erro}</p>}
                 {user ? (
                   <>
-                    <p className="mb-2 mt-5 font-semibold">Qual dos dois tu é?</p>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button type="button" disabled={aceitando} onClick={() => aceitar('WIFE')} className="btn btn-ela min-h-[54px]"><span className="quem h-7 w-7 bg-white text-sm">{(convite.ela || 'E')[0].toUpperCase()}</span>{convite.ela || 'Ela'}</button>
-                      <button type="button" disabled={aceitando} onClick={() => aceitar('HUSBAND')} className="btn btn-ink min-h-[54px]"><span className="quem h-7 w-7 bg-white text-sm text-ink">{(convite.ele || 'E')[0].toUpperCase()}</span>{convite.ele || 'Ele'}</button>
-                    </div>
+                    <button type="button" disabled={aceitando} onClick={aceitar} className="btn btn-ink mt-5 min-h-[54px] w-full">Dividir com {convite.de}</button>
+                    {convite.tu && <p className="mt-3 text-[14.5px] text-ink-2">Lá tu aparece como <strong className="font-semibold">{convite.tu}</strong>.</p>}
                     <p className="mt-3 text-[14.5px] text-ink-2">
                       Tu entrou como {user.email}. Se tu já anotou coisa nesse login, ela fica guardada e volta se vocês se separarem no app.
                     </p>
