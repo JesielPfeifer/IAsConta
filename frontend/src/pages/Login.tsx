@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { Wallet2, Mail, Lock, User, DollarSign, ArrowRight, UserPlus, LogIn } from 'lucide-react';
+import { Brand, Dupla, Field } from '../components/ui';
 
 export default function Login() {
-  const { login, register } = useAuth();
+  const { user, login, register } = useAuth();
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,7 +24,7 @@ export default function Login() {
         await login(email, password);
       }
     } catch (err: any) {
-      setError(err.message || 'Erro ao autenticar');
+      setError(err.message || 'Não deu pra entrar. Confere o e-mail e a senha.');
     } finally {
       setLoading(false);
     }
@@ -34,145 +35,96 @@ export default function Login() {
     setError('');
   }
 
+  // Quem já está com a sessão aberta (o app instalado, por exemplo) vai direto.
+  if (user) return <Navigate to="/conversa" replace />;
+
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-gray-950 via-gray-900 to-emerald-950/20">
-      <div className="w-full max-w-md">
-        <div className="flex flex-col items-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-xl shadow-emerald-500/25 mb-4">
-            <Wallet2 className="w-7 h-7 text-white" strokeWidth={2.5} />
-          </div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Contas</h1>
-          <p className="text-gray-400 text-sm mt-1">Gestão financeira pessoal</p>
+    <div className="px-lados grid min-h-dvh bg-ela pt-topo pb-base lg:bg-paper lg:grid-cols-[1fr_1.27fr]">
+      <div className="flex flex-col pt-5 lg:px-[clamp(40px,6vw,88px)] lg:py-14">
+        <div className="flex items-end justify-between px-6 pb-4 lg:p-0">
+          <a href="/" className="self-center" aria-label="Voltar pra página inicial"><Brand size={56} /></a>
         </div>
+        <div className="w-full flex-1 rounded-t-[32px] bg-paper px-6 pb-10 pt-7 lg:my-auto lg:max-w-[440px] lg:flex-none lg:rounded-none lg:px-0 lg:py-10">
+          <h1 className="text-[clamp(32px,3.6vw,44px)] font-bold leading-tight tracking-tight">{isRegister ? 'Criar conta' : 'Entrar'}</h1>
+          <p className="mt-1 text-ink-2">{isRegister ? 'Leva menos de um minuto.' : 'Bora ver as conta.'}</p>
 
-        <div className="rounded-2xl bg-gray-900/50 backdrop-blur-xl border border-white/10 shadow-2xl shadow-black/40 overflow-hidden">
-          <div className="px-7 pt-7 pb-2">
-            <h2 className="text-xl font-semibold text-white text-center">
-              {isRegister ? 'Criar Conta' : 'Entrar'}
-            </h2>
-            <p className="text-center text-sm text-gray-500 mt-1">
-              {isRegister ? 'Comece a controlar suas finanças' : 'Bem-vindo de volta'}
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="px-7 py-5 space-y-4">
-            {error && (
-              <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2.5 text-red-400 text-sm">
-                {error}
-              </div>
-            )}
+          <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+            {error && <div className="note note-due" role="alert">{error}</div>}
 
             {isRegister && (
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-1.5">Nome</label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                    className="w-full bg-white/[0.03] border border-white/10 rounded-xl pl-10 pr-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30 transition-all duration-200"
-                    placeholder="Seu nome"
-                  />
-                </div>
-              </div>
+              <Field label="Teu nome">
+                <input type="text" name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required className="input" />
+              </Field>
             )}
 
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-1.5">Email</label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                <input
-                  type="email"
-                  name="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="w-full bg-white/[0.03] border border-white/10 rounded-xl pl-10 pr-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30 transition-all duration-200"
-                  placeholder="seu@email.com"
-                />
-              </div>
-            </div>
+            <Field label="E-mail">
+              <input type="email" name="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="input" />
+            </Field>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-1.5">Senha</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                <input
-                  type="password"
-                  name="password"
-                  autoComplete={isRegister ? 'new-password' : 'current-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={6}
-                  className="w-full bg-white/[0.03] border border-white/10 rounded-xl pl-10 pr-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30 transition-all duration-200"
-                  placeholder="Mínimo 6 caracteres"
-                />
-              </div>
-            </div>
+            <Field label="Senha" help={isRegister ? 'Pelo menos 6 caracteres.' : undefined}>
+              <input
+                type="password"
+                name="password"
+                autoComplete={isRegister ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+                className="input"
+              />
+            </Field>
 
             {isRegister && (
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-1.5">Salário (opcional)</label>
-                <div className="relative">
-                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={salary}
-                    onChange={(e) => setSalary(e.target.value)}
-                    className="w-full bg-white/[0.03] border border-white/10 rounded-xl pl-10 pr-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30 transition-all duration-200"
-                    placeholder="Renda mensal"
-                  />
-                </div>
-              </div>
+              <Field label="Salário por mês (opcional)" help="Dá pra pôr depois, na tela Salário.">
+                <input type="number" step="0.01" min="0" value={salary} onChange={(e) => setSalary(e.target.value)} className="input" placeholder="0,00" />
+              </Field>
             )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 disabled:opacity-50 disabled:hover:from-emerald-600 disabled:hover:to-emerald-500 text-white py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-emerald-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 mt-2"
-            >
-              {loading ? (
-                'Aguarde...'
-              ) : (
-                <>
-                  {isRegister ? (
-                    <>
-                      <UserPlus className="w-4 h-4" />
-                      Criar Conta
-                    </>
-                  ) : (
-                    <>
-                      <LogIn className="w-4 h-4" />
-                      Entrar
-                    </>
-                  )}
-                </>
-              )}
+            <button type="submit" disabled={loading} className="btn btn-ink !mt-6 min-h-[54px] w-full">
+              {loading ? 'Só um segundo' : isRegister ? 'Criar conta' : 'Entrar'}
             </button>
-
-            <div className="pt-2 text-center text-sm text-gray-400">
-              {isRegister ? 'Já tem conta?' : 'Novo por aqui?'}{' '}
-              <button
-                type="button"
-                onClick={handleToggle}
-                className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-medium transition-colors duration-200"
-              >
-                {isRegister ? 'Entrar' : 'Criar Conta'}
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
           </form>
-        </div>
 
-        <p className="text-center text-xs text-gray-600 mt-6">
-          Contas - Gestão financeira para casais
-        </p>
+          <p className="mt-6 text-ink-2">
+            {isRegister ? 'Já tem conta?' : 'Ainda não tem conta?'}{' '}
+            <button type="button" onClick={handleToggle} className="link">{isRegister ? 'Entrar' : 'Criar conta'}</button>
+          </p>
+        </div>
+      </div>
+
+      <div className="hidden p-5 lg:block" aria-hidden="true">
+        <div className="flex h-full flex-col justify-center rounded-[36px] bg-ela px-[clamp(32px,4.5vw,72px)] py-10">
+          <Dupla size={190} contorno="#ffb59d" className="mb-6" />
+          <p className="max-w-[13ch] text-[clamp(36px,3.8vw,54px)] font-bold leading-[1.06] tracking-tight">Falar de dinheiro sem marcar conversa.</p>
+          <div className="mt-8 max-w-[620px] space-y-3">
+            <Fala ela inicial="M"><Linha nome="Feira de sábado" valor="R$ 94,50" sobre="Alimentação" /></Fala>
+            <Fala inicial="C"><Linha nome="Supermercado Bom Dia" valor="R$ 312,48" sobre="Alimentação" escuro /></Fala>
+            <div className="balao balao-app balao-esq ml-10 !max-w-none">
+              <p className="font-semibold">A água venceu dia 22.</p>
+              <p className="text-ink-2">R$ 96,40, e tá contigo.</p>
+              <p className="mt-3 flex gap-2"><span className="btn btn-sm btn-ink">Paguei</span><span className="btn btn-sm">Passar pra Marina</span></p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
+  );
+}
+
+function Fala({ inicial, ela = false, children }: { inicial: string; ela?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={`flex items-end gap-2.5 ${ela ? '' : 'flex-row-reverse'}`}>
+      <span className={`quem h-[30px] w-[30px] text-sm ${ela ? 'bg-white' : 'quem-ele'}`}>{inicial}</span>
+      <div className={`balao ${ela ? 'balao-ela balao-esq' : 'balao-ele balao-dir'}`}>{children}</div>
+    </div>
+  );
+}
+
+function Linha({ nome, valor, sobre, escuro = false }: { nome: string; valor: string; sobre: string; escuro?: boolean }) {
+  return (
+    <>
+      <span className="block font-semibold">{nome}</span>
+      <span className="flex justify-between gap-10"><span className={`text-[15px] ${escuro ? 'text-white/75' : 'text-[#8a2b0d]'}`}>{sobre}</span><span className="money font-bold">{valor}</span></span>
+    </>
   );
 }

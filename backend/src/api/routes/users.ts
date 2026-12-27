@@ -1,10 +1,9 @@
 import { Router, Request, Response } from "express";
 import { z } from "zod";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import { authMiddleware } from "../middleware/auth.js";
 
 const router = Router();
-const prisma = new PrismaClient();
 
 const updateUserSchema = z.object({
   name: z.string().min(2).optional(),

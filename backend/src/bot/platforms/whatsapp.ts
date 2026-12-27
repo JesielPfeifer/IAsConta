@@ -1,22 +1,21 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma.js';
 
 const DEFAULT_INSTANCE = process.env.WHATSAPP_INSTANCE_NAME || 'contas';
-const prismaSettings = new PrismaClient();
 
 async function getBotUserId(): Promise<string> {
   // Find first user with a linked WhatsApp phone
-  const wa = await prismaSettings.whatsAppUser.findFirst({
+  const wa = await prisma.whatsAppUser.findFirst({
     where: { isActive: true },
   });
   if (wa) return wa.userId;
   
   // Fallback: first user
-  const u = await prismaSettings.user.findFirst({ orderBy: { createdAt: 'asc' } });
+  const u = await prisma.user.findFirst({ orderBy: { createdAt: 'asc' } });
   return u?.id || '';
 }
 
 async function getUserIdByInstance(instanceName: string): Promise<string> {
-  const wa = await prismaSettings.whatsAppUser.findFirst({
+  const wa = await prisma.whatsAppUser.findFirst({
     where: { instanceName, isActive: true },
   });
   if (wa) return wa.userId;

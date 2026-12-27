@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link2, RefreshCw, Trash2, Landmark, CheckCircle2, XCircle, Loader2, Webhook, Paperclip } from 'lucide-react';
+import { Landmark, RefreshCw, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
+import { Loading, Sheet, plural } from './ui';
+import { useConfirmar } from './ConfirmModal';
 
 interface PluggyConnection {
   id: string;
@@ -26,16 +28,19 @@ interface SyncResult {
   errors: string[];
 }
 
+/** Só voltam quando a pessoa entra no banco outra vez. */
+const PEDE_LOGIN = ['LOGIN_ERROR', 'WAITING_USER_INPUT', 'WAITING_USER_ACTION'];
+
 const STATUS_LABEL: Record<string, { label: string; ok: boolean }> = {
-  UPDATED: { label: 'Sincronizado', ok: true },
-  UPDATING: { label: 'Sincronizando...', ok: true },
+  UPDATED: { label: 'Em dia', ok: true },
+  UPDATING: { label: 'Atualizando', ok: true },
   LOGIN_OK: { label: 'Conectado', ok: true },
-  LOGIN_ERROR: { label: 'Erro de login', ok: false },
+  LOGIN_ERROR: { label: 'Pede login de novo', ok: false },
   OUTDATED: { label: 'Desatualizado', ok: false },
-  WAITING_USER_INPUT: { label: 'Aguardando MFA', ok: false },
-  WAITING_USER_ACTION: { label: 'Aguardando ação', ok: false },
-  ERROR: { label: 'Erro', ok: false },
-  PARTIAL_SUCCESS: { label: 'Sucesso parcial', ok: true },
+  WAITING_USER_INPUT: { label: 'Falta o código do banco', ok: false },
+  WAITING_USER_ACTION: { label: 'Falta confirmar no banco', ok: false },
+  ERROR: { label: 'Deu erro', ok: false },
+  PARTIAL_SUCCESS: { label: 'Veio só uma parte', ok: true },
 };
 
 declare global {
@@ -53,6 +58,7 @@ function shortBankName(n: string | null): string {
 }
 
 export default function PluggySettingsCard() {
+  const { perguntar, dialogo } = useConfirmar();
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const [userConfigured, setUserConfigured] = useState(false);
@@ -109,9 +115,9 @@ export default function PluggySettingsCard() {
       if (clientSecret.trim()) body.pluggyClientSecret = clientSecret.trim();
       await api('/api/settings', { method: 'PUT', body: JSON.stringify(body) });
       setUserConfigured(true);
-      setTestResult({ ok: true, message: 'Credenciais salvas!' });
+      setTestResult({ ok: true, message: 'Chaves salvas.' });
     } catch (err: any) {
-      setTestResult({ ok: false, message: err.message || 'Erro ao salvar' });
+      setTestResult({ ok: false, message: err.message || 'Não deu pra salvar. Tenta de novo.' });
     } finally {
       setSaving(false);
     }
@@ -132,22 +138,23 @@ export default function PluggySettingsCard() {
       setUserConfigured(true);
       setTestResult({
         ok: true,
-        message: `Conectado à Pluggy! (${(connectors as any[]).length} resultados p/ "nubank")`,
+        message: `A Pluggy respondeu. Achamos ${(connectors as any[]).length} conexões pra “nubank”.`,
       });
     } catch (err: any) {
-      setTestResult({ ok: false, message: err.message || 'Falha na autenticação' });
+      setTestResult({ ok: false, message: err.message || 'A Pluggy não aceitou essas chaves.' });
     } finally {
       setTesting(false);
     }
   }
 
-  async function handleConnect() {
+  /** Com itemId, entra de novo no mesmo banco em vez de criar outra conexão. */
+  async function handleConnect(itemId?: string | null) {
     setConnecting(true);
     setSyncMessage('');
     try {
       const { accessToken } = await api('/api/pluggy/connect-token', {
         method: 'POST',
-        body: JSON.stringify({}),
+        body: JSON.stringify(itemId ? { itemId } : {}),
       });
 
       // Load the Pluggy Connect widget script on demand
@@ -163,19 +170,20 @@ export default function PluggySettingsCard() {
 
       const handler = new (window as any).PluggyConnect({
         connectToken: accessToken,
+        ...(itemId ? { updateItem: itemId } : {}),
         onSuccess: async ({ itemId }: { itemId: string }) => {
-          setSyncMessage('Conta conectada! Sincronizando dados...');
+          setSyncMessage('Banco conectado. Buscando os lançamentos.');
           try {
             const result = await api<SyncResult>(`/api/pluggy/items/${itemId}/sync`, {
               method: 'POST',
               body: JSON.stringify({}),
             });
             setSyncMessage(
-              `✓ Sincronizado: ${result.transactionsCreated} transações, ${result.billsCreated} faturas importadas.` +
-                (result.errors.length ? ` ⚠️ ${result.errors.join('; ')}` : '')
+              `Vieram ${result.transactionsCreated} lançamentos e ${result.billsCreated} faturas.` +
+                (result.errors.length ? ` Com erro: ${result.errors.join('; ')}` : '')
             );
           } catch (err: any) {
-            setSyncMessage(`Conectado, mas sync falhou: ${err.message}`);
+            setSyncMessage(`O banco conectou, mas os lançamentos não vieram: ${err.message}`);
           }
           await loadConnections();
           // Widget completed — always re-enable the connect button, even if
@@ -185,14 +193,14 @@ export default function PluggySettingsCard() {
         onClose: () => setConnecting(false),
         onError: (err: any) => {
           setConnecting(false);
-          setSyncMessage(`Erro na conexão: ${err?.message || 'desconhecido'}`);
+          setSyncMessage(`Não deu pra conectar: ${err?.message || 'desconhecido'}`);
         },
       });
       handler.init();
       // Widget is open; keep connecting state until closed
     } catch (err: any) {
       setConnecting(false);
-      setSyncMessage(`Erro: ${err.message}`);
+      setSyncMessage(`Não deu certo: ${err.message}`);
     }
   }
 
@@ -207,10 +215,10 @@ export default function PluggySettingsCard() {
       });
       setSyncMessage(
         `${conn.bankName}: ${result.transactionsCreated} novas, ${result.transactionsUpdated} atualizadas, ${result.billsCreated} faturas.` +
-          (result.errors.length ? ` ⚠️ ${result.errors.join('; ')}` : '')
+          (result.errors.length ? ` Com erro: ${result.errors.join('; ')}` : '')
       );
     } catch (err: any) {
-      setSyncMessage(`Erro no sync: ${err.message}`);
+      setSyncMessage(`Não deu pra atualizar: ${err.message}`);
     } finally {
       setSyncingId(null);
       await loadConnections();
@@ -219,13 +227,13 @@ export default function PluggySettingsCard() {
 
   async function handleRemove(conn: PluggyConnection) {
     if (!conn.itemId) return;
-    if (!window.confirm(`Remover a conexão "${conn.bankName}"? As transações importadas também serão removidas.`)) return;
+    if (!(await perguntar({ title: `Remover ${conn.bankName}`, message: 'Os lançamentos que vieram dele também saem.', confirmLabel: 'Remover' }))) return;
     try {
       await api(`/api/pluggy/items/${conn.itemId}`, { method: 'DELETE' });
-      setSyncMessage('Conexão removida.');
+      setSyncMessage('Banco removido.');
       await loadConnections();
     } catch (err: any) {
-      setSyncMessage(`Erro ao remover: ${err.message}`);
+      setSyncMessage(`Não deu pra remover: ${err.message}`);
     }
   }
 
@@ -241,12 +249,12 @@ export default function PluggySettingsCard() {
       });
       setAttachItemId('');
       setSyncMessage(
-        `✓ Item anexado e sincronizado: ${result.sync.transactionsCreated} transações, ${result.sync.billsCreated} faturas, ${result.sync.accounts} contas.` +
-          (result.sync.errors.length ? ` ⚠️ ${result.sync.errors.join('; ')}` : '')
+        `Conexão aproveitada: ${result.sync.transactionsCreated} transações, ${result.sync.billsCreated} faturas, ${result.sync.accounts} contas.` +
+          (result.sync.errors.length ? ` Com erro: ${result.sync.errors.join('; ')}` : '')
       );
       await loadConnections();
     } catch (err: any) {
-      setSyncMessage(`Erro ao anexar: ${err.message}`);
+      setSyncMessage(`Não deu pra usar essa conexão: ${err.message}`);
     } finally {
       setAttaching(false);
     }
@@ -261,224 +269,142 @@ export default function PluggySettingsCard() {
         { method: 'POST', body: JSON.stringify({}) }
       );
       const okCount = result.results.filter((r) => r.id).length;
-      setSyncMessage(`Webhooks registrados (${okCount}/${result.results.length}) — sync automático ativo.`);
+      setSyncMessage(`Atualização automática ligada (${okCount} de ${result.results.length} avisos).`);
       const st = await api('/api/pluggy/status');
       setAutoSync(st.autoSync ?? null);
     } catch (err: any) {
-      setSyncMessage(`Erro ao registrar webhooks: ${err.message}`);
+      setSyncMessage(`Não deu pra ligar: ${err.message}`);
     } finally {
       setRegisteringWebhooks(false);
     }
   }
 
   const canUse = userConfigured || globalConfigured;
+  const parados = connections.filter((c) => !STATUS_LABEL[c.status || '']?.ok).length;
 
   return (
-    <section className="bg-gray-900/50 border border-white/10 rounded-2xl p-6 space-y-4">
-      <div className="flex items-center gap-2 pb-2 border-b border-white/5">
-        <Landmark className="w-4 h-4 text-emerald-400" />
-        <h2 className="text-sm font-semibold text-white uppercase tracking-wider">Bancos (Pluggy Open Finance)</h2>
-      </div>
-
-      <p className="text-sm text-gray-400 leading-relaxed">
-        Conecte suas contas bancárias (Caixa, Nubank e outros) para importar automaticamente
-        transações e faturas de cartão de crédito. Credenciais da sua conta em{' '}
-        <a href="https://dashboard.pluggy.ai" target="_blank" rel="noreferrer" className="text-emerald-400 hover:underline">
-          dashboard.pluggy.ai
-        </a>
-        . Cada usuário usa as próprias credenciais.
+    <Sheet
+      cor="casa"
+      Icon={Landmark}
+      title="Bancos"
+      note={parados > 0 ? <span className="tag tag-mark">{plural(parados, 'banco parado', 'bancos parados')}</span> : autoSync?.active ? <span className="text-paid">Atualizando sozinho</span> : canUse ? 'Atualização manual' : undefined}
+    >
+      {dialogo}
+      <p className="max-w-[62ch] text-ink-2">
+        Conecta o banco e as compras e faturas chegam sozinhas, pelo Open Finance. Quem faz essa ponte é a Pluggy, e cada um de vocês entra com a própria conta em{' '}
+        <a href="https://dashboard.pluggy.ai" target="_blank" rel="noreferrer" className="link">dashboard.pluggy.ai</a>.
       </p>
 
-      <div>
-        <label htmlFor="pluggy-client-id" className="block text-sm font-medium text-gray-400 mb-1.5">Pluggy Client ID</label>
-        <input
-          id="pluggy-client-id"
-          type="text"
-          value={clientId}
-          onChange={(e) => setClientId(e.target.value)}
-          placeholder="ex: seu-client-id (dashboard.pluggy.ai)"
-          className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30"
-        />
-      </div>
+      {canUse && (
+        <div className="mt-5">
+          <h3 className="border-b border-line pb-2 text-[15px] font-semibold text-ink-2">Conectados</h3>
+          {loadingConnections && <Loading />}
+          {!loadingConnections && connections.length === 0 && <p className="py-3 text-ink-2">Vocês ainda não conectaram nenhum banco.</p>}
+          {connections.map((conn) => {
+            const st = STATUS_LABEL[conn.status || ''] || { label: conn.status || 'Situação desconhecida', ok: false };
+            return (
+              <div key={conn.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line py-1.5">
+                <div className="min-w-0">
+                  <p className="font-medium capitalize">{shortBankName(conn.bankLabel || conn.connectorName || conn.bankName)}</p>
+                  <p className="text-[15px] text-ink-2">
+                    {conn.lastSyncAt ? `Atualizado em ${new Date(conn.lastSyncAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : 'Nunca atualizado'}
+                    {PEDE_LOGIN.includes(conn.status || '') && `. ${st.label}`}
+                    {conn.errorMessage ? `. ${conn.errorMessage}` : ''}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  {st.ok
+                    ? <span className="tag mr-2">{st.label}</span>
+                    : PEDE_LOGIN.includes(conn.status || '')
+                      ? <button type="button" onClick={() => handleConnect(conn.itemId)} disabled={connecting || !conn.itemId} className="btn btn-sm btn-ink mr-1">Entrar de novo</button>
+                      : <span className="tag tag-mark mr-2">{st.label}</span>}
+                  {conn.itemId && (
+                    <>
+                      <button type="button" onClick={() => handleSync(conn)} disabled={syncingId === conn.itemId} title="Atualizar agora" aria-label="Atualizar agora" className="icon-btn">
+                        <RefreshCw className={`h-4 w-4 ${syncingId === conn.itemId ? 'animate-spin' : ''}`} />
+                      </button>
+                      <button type="button" onClick={() => handleRemove(conn)} title="Remover banco" aria-label="Remover banco" className="icon-btn icon-btn-due">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
 
-      <div>
-        <label htmlFor="pluggy-client-secret" className="block text-sm font-medium text-gray-400 mb-1.5">Pluggy Client Secret</label>
-        <input
-          id="pluggy-client-secret"
-          type="password"
-          value={clientSecret}
-          onChange={(e) => setClientSecret(e.target.value)}
-          placeholder={userConfigured ? '•••••••• (salvo — deixe vazio p/ manter)' : 'client-secret'}
-          className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30"
-        />
-      </div>
+          {syncMessage && <div className="note mt-4">{syncMessage}</div>}
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={handleSave}
-          disabled={saving || !clientId.trim()}
-          className="flex items-center gap-2 bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-40 text-white px-4 py-2 rounded-xl text-sm font-medium transition-all"
-        >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
-          Salvar Credenciais
-        </button>
-        <button
-          onClick={handleTest}
-          disabled={testing}
-          className="flex items-center gap-2 bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-40 text-white px-4 py-2 rounded-xl text-sm font-medium transition-all"
-        >
-          {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4 text-emerald-400" />}
-          Testar Conexão
-        </button>
-      </div>
-
-      {testResult && (
-        <div className={`rounded-lg px-4 py-2.5 text-sm ${testResult.ok ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
-          {testResult.message}
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" onClick={() => handleConnect()} disabled={connecting} className="btn btn-ink">
+              {connecting ? 'Abrindo' : 'Conectar um banco'}
+            </button>
+            {autoSync?.active ? (
+              <button type="button" onClick={handleRegisterWebhooks} disabled={registeringWebhooks} className="link text-[15px]">
+                Refazer a atualização automática
+              </button>
+            ) : (
+              <button type="button" onClick={handleRegisterWebhooks} disabled={registeringWebhooks} className="btn">
+                {registeringWebhooks ? 'Ligando' : 'Ligar atualização automática'}
+              </button>
+            )}
+          </div>
+          {autoSync && !autoSync.active && (
+            <p className="help">
+              {autoSync.registered
+                ? 'A Pluggy desligou os avisos automáticos. Clica em “Ligar atualização automática” pra voltar.'
+                : 'Sem ela, os dados só mudam quando tu clica em atualizar.'}
+            </p>
+          )}
         </div>
       )}
 
-      {canUse && (
-        <>
-          <div className="border-t border-white/5 pt-4 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={handleConnect}
-                disabled={connecting}
-                className="flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 disabled:opacity-50 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-emerald-500/20 transition-all"
-              >
-                {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-                Conectar Novo Banco
-              </button>
-              {autoSync?.active ? (
-                <>
-                  <span className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 px-4 py-2.5 rounded-xl text-sm font-medium">
-                    <CheckCircle2 className="w-4 h-4" /> Sync automático ativo
-                  </span>
-                  <button
-                    onClick={handleRegisterWebhooks}
-                    disabled={registeringWebhooks}
-                    title="Re-registrar os webhooks na Pluggy (idempotente)"
-                    className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-300 px-2 py-1 transition-colors"
-                  >
-                    {registeringWebhooks ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                    Re-registrar
-                  </button>
-                </>
-              ) : (
-                <button
-                  onClick={handleRegisterWebhooks}
-                  disabled={registeringWebhooks}
-                  className={`flex items-center gap-2 disabled:opacity-40 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                    autoSync?.registered
-                      ? 'bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40'
-                      : 'bg-white/[0.06] hover:bg-white/[0.1]'
-                  }`}
-                >
-                  {registeringWebhooks ? <Loader2 className="w-4 h-4 animate-spin" /> : <Webhook className={`w-4 h-4 ${autoSync?.registered ? 'text-amber-400' : 'text-emerald-400'}`} />}
-                  Ativar Sync Automático (Webhooks)
-                </button>
-              )}
-            </div>
-
-            {autoSync && (
-              <p className={`text-xs leading-relaxed ${autoSync.active ? 'text-emerald-400/80' : 'text-amber-400/90'}`}>
-                {autoSync.active
-                  ? `Sync automático ATIVO — eventos: ${autoSync.events.join(', ') || '—'}. O app sincroniza sozinho quando o banco publica novidades.`
-                  : autoSync.registered
-                    ? 'Sync automático com problema: webhook registrado mas DESABILITADO pela Pluggy — reative no botão acima.'
-                    : 'Sync automático INATIVO — sem webhooks registrados, o app só sincroniza manualmente (botão de atualizar de cada conexão).'}
-              </p>
-            )}
-
-            <div className="bg-white/[0.02] border border-white/5 rounded-xl p-3 space-y-2">
-              <p className="text-xs text-gray-500 leading-relaxed">
-                Já conectou o banco no <span className="text-emerald-400">dashboard.pluggy.ai</span> / Meu Pluggy e o
-                botão acima retornou <code className="text-amber-400">ITEM_USER_ALREADY_EXISTS</code>? Anexe o item
-                existente pelo ID (o mesmo que aparece na URL do item no dashboard).
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <input
-                  type="text"
-                  value={attachItemId}
-                  onChange={(e) => setAttachItemId(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleAttach()}
-                  placeholder="itemId (ex: 1498c237-c9b7-4527-a93d-270a769eb8e0)"
-                  className="flex-1 min-w-[220px] bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2 text-white text-sm placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30"
-                />
-                <button
-                  onClick={handleAttach}
-                  disabled={attaching || !attachItemId.trim()}
-                  className="flex items-center gap-2 bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-40 text-white px-4 py-2 rounded-xl text-sm font-medium transition-all"
-                >
-                  {attaching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4 text-emerald-400" />}
-                  Anexar Item Existente
-                </button>
-              </div>
-            </div>
-
-            {syncMessage && (
-              <div className="bg-white/[0.04] border border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-200">
-                {syncMessage}
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-gray-400">Suas conexões</p>
-              {loadingConnections && <p className="text-sm text-gray-500">Carregando...</p>}
-              {!loadingConnections && connections.length === 0 && (
-                <p className="text-sm text-gray-500">Nenhum banco conectado ainda.</p>
-              )}
-              {connections.map((conn) => {
-                const st = STATUS_LABEL[conn.status || ''] || { label: conn.status || 'Desconhecido', ok: false };
-                return (
-                  <div key={conn.id} className="flex items-center justify-between gap-3 bg-white/[0.03] border border-white/10 rounded-xl px-4 py-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Landmark className="w-5 h-5 text-emerald-400 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-white truncate capitalize">pluggy - {shortBankName(conn.bankLabel || conn.connectorName || conn.bankName)}</p>
-                        <p className="text-xs text-gray-500">
-                          {conn.lastSyncAt
-                            ? `Último sync: ${new Date(conn.lastSyncAt).toLocaleString('pt-BR')}`
-                            : 'Nunca sincronizado'}
-                          {conn.errorMessage ? ` — ${conn.errorMessage}` : ''}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className={`flex items-center gap-1 text-xs ${st.ok ? 'text-emerald-400' : 'text-amber-400'}`}>
-                        {st.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
-                        {st.label}
-                      </span>
-                      {conn.itemId && (
-                        <>
-                          <button
-                            onClick={() => handleSync(conn)}
-                            disabled={syncingId === conn.itemId}
-                            title="Sincronizar agora"
-                            aria-label="Sincronizar agora"
-                            className="p-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-gray-300 hover:text-white transition-all"
-                          >
-                            {syncingId === conn.itemId ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-                          </button>
-                          <button
-                            onClick={() => handleRemove(conn)}
-                            title="Remover conexão"
-                            aria-label="Remover conexão"
-                            className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-all"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+      <details className="mt-4" open={!userConfigured}>
+        <summary className="cursor-pointer font-semibold">Chaves da Pluggy</summary>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <div>
+            <label htmlFor="pluggy-client-id" className="label">Client ID</label>
+            <input id="pluggy-client-id" type="text" value={clientId} onChange={(e) => setClientId(e.target.value)} className="input" />
           </div>
-        </>
+          <div>
+            <label htmlFor="pluggy-client-secret" className="label">Client Secret</label>
+            <input
+              id="pluggy-client-secret"
+              type="password"
+              value={clientSecret}
+              onChange={(e) => setClientSecret(e.target.value)}
+              placeholder={userConfigured ? 'Já salvo' : ''}
+              className="input"
+            />
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={handleSave} disabled={saving || !clientId.trim()} className="btn">{saving ? 'Salvando' : 'Salvar chaves'}</button>
+          <button type="button" onClick={handleTest} disabled={testing} className="btn">{testing ? 'Testando' : 'Testar'}</button>
+        </div>
+        {testResult && <div className={`note mt-3 ${testResult.ok ? 'note-paid' : 'note-due'}`}>{testResult.message}</div>}
+      </details>
+
+      {canUse && (
+        <details className="mt-4">
+          <summary className="cursor-pointer font-semibold">O banco já estava conectado na Pluggy</summary>
+          <p className="help max-w-[62ch]">
+            Se apareceu o erro <code>ITEM_USER_ALREADY_EXISTS</code>, cola aqui o ID que tá no endereço do item, no painel da Pluggy.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={attachItemId}
+              onChange={(e) => setAttachItemId(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleAttach()}
+              placeholder="1498c237-c9b7-4527-a93d-270a769eb8e0"
+              aria-label="ID do item na Pluggy"
+              className="input min-w-[220px] !w-auto flex-1"
+            />
+            <button type="button" onClick={handleAttach} disabled={attaching || !attachItemId.trim()} className="btn">{attaching ? 'Trazendo' : 'Usar essa conexão'}</button>
+          </div>
+        </details>
       )}
-    </section>
+    </Sheet>
   );
 }

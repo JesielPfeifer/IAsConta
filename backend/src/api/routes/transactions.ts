@@ -2,13 +2,13 @@ import dayjs from 'dayjs';
 import { logger } from '../../lib/logger.js';
 import { Router, Request, Response } from "express";
 import { z } from "zod";
-import { PrismaClient, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { botAuthMiddleware } from "../middleware/botAuth.js";
 import multer from "multer";
 
 const router = Router();
-const prisma = new PrismaClient();
 const upload = multer({ storage: multer.memoryStorage() });
 
 const createTransactionSchema = z.object({
@@ -30,6 +30,8 @@ const createTransactionSchema = z.object({
   currentInstallment: z.number().int().optional(),
   installmentGroupId: z.string().optional(),
   isFixed: z.boolean().optional(),
+  // "Contar em outro mês": mesma validação do PUT.
+  referenceMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullable().optional(),
 });
 
 const updateTransactionSchema = z.object({
@@ -129,6 +131,7 @@ router.get("/card-cycle", async (req: Request, res: Response) => {
       });
 
       const paymentMethod = pm || txs[0]?.paymentMethod || "Cartão";
+      // Valor da fatura, com tudo. Quem soma gasto usa o isCounted de cada compra.
       const total = txs.reduce((s, t) => s + Math.abs(t.amount), 0);
       result.push({
         id: paymentMethod,
@@ -151,6 +154,8 @@ router.get("/card-cycle", async (req: Request, res: Response) => {
           categoryName: t.category?.name || null,
           person: t.person,
           type: t.type,
+          countsInTotals: t.countsInTotals,
+          ...countingInfo(t),
         })),
       });
     }
@@ -725,7 +730,7 @@ function normalizeString(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
-async function findOrCreateCategory(
+export async function findOrCreateCategory(
   name: string,
   userId: string
 ): Promise<string> {

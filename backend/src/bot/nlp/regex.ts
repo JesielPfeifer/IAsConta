@@ -161,10 +161,12 @@ function extractAmount(text: string): number | null {
     return base * 1000;
   }
 
-  const reaisRegex = /(?:r\$\s*)?(\d{1,3}(?:[\.]\d{3})*(?:,\d{1,2})?)(?:\s*(?:reais|r\$|pila|conto|real|pilas|contos))/i;
+  const reaisRegex = /(?:r\$\s*)?(?<![\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?:\s*(?:reais|r\$|pila|conto|real|pilas|contos))/i;
   const reaisMatch = reaisRegex.exec(cleaned);
   if (reaisMatch) {
-    return parseFloat(reaisMatch[1].replace(/\./g, '').replace(',', '.'));
+    // "1.250,90" tem ponto de milhar; em "50.90" o ponto é o decimal.
+    const valor = reaisMatch[1];
+    return parseFloat(/^\d+\.\d{1,2}$/.test(valor) ? valor : valor.replace(/\./g, '').replace(',', '.'));
   }
 
   const fullNumRegex = /(\d{1,3}(?:\.\d{3})*,\d{2}|\d{1,3}(?:,\d{3})*\.\d{2}|\d+,\d{2}|\d+\.\d{2}|\d{1,3}(?:[\.]\d{3})+|\d{1,3}(?:,\d{3})+|\d+)/;
@@ -195,10 +197,15 @@ function extractAmount(text: string): number | null {
   return null;
 }
 
-function extractCategory(text: string): string | null {
+export function extractCategory(text: string): string | null {
   const lower = text.toLowerCase();
+  // Palavra inteira primeiro: "posto" não pode cair em "pos" (Educação)
+  // nem "papelaria" em "ap" (Moradia).
+  for (const palavra of lower.match(/[\p{L}\d]+/gu) ?? []) {
+    if (Object.hasOwn(CATEGORY_MAP, palavra)) return CATEGORY_MAP[palavra];
+  }
   for (const [keyword, category] of Object.entries(CATEGORY_MAP)) {
-    if (lower.includes(keyword)) return category;
+    if (keyword.length > 3 && lower.includes(keyword)) return category;
   }
   return null;
 }
@@ -217,7 +224,7 @@ function extractPerson(text: string): 'husband' | 'wife' | 'couple' | null {
   return null;
 }
 
-function isShared(text: string): boolean {
+export function isShared(text: string): boolean {
   const lower = text.toLowerCase();
   return /\b(casal|casa|carro|financiamento|aluguel|mercado|luz|agua|água|internet|condominio|condomínio|familia|família|nossa|nosso)\b/i.test(lower);
 }

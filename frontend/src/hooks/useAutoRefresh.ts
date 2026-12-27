@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { DATA_CHANGED_EVENT } from '../api/client';
+import { DATA_CHANGED_EVENT, TENTAR_EVENT } from '../api/client';
 
 interface AutoRefreshOptions {
   /** Intervalo de polling em ms (usado só quando `enabled`). */
@@ -8,6 +8,11 @@ interface AutoRefreshOptions {
   enabled?: boolean;
   /** Callback do polling — permite atualização silenciosa (sem spinner). */
   onPoll?: () => void | Promise<void>;
+}
+
+/** Busca que falha não estoura no console: quem mostra é o Aviso, pelo api client. */
+async function rodar(f: () => void | Promise<void>) {
+  try { await f(); } catch { /* ver Aviso.tsx */ }
 }
 
 /**
@@ -40,13 +45,17 @@ export function useAutoRefresh(
   // Busca inicial + recarga em qualquer mudança global de dados.
   useEffect(() => {
     // fetch inicial
-    saved.current();
+    rodar(saved.current);
 
     const handler = () => {
-      saved.current();
+      rodar(saved.current);
     };
     window.addEventListener(DATA_CHANGED_EVENT, handler);
-    return () => window.removeEventListener(DATA_CHANGED_EVENT, handler);
+    window.addEventListener(TENTAR_EVENT, handler);
+    return () => {
+      window.removeEventListener(DATA_CHANGED_EVENT, handler);
+      window.removeEventListener(TENTAR_EVENT, handler);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
@@ -58,8 +67,19 @@ export function useAutoRefresh(
     if (!enabled || !pollMs || pollMs <= 0) return;
     const timer = window.setInterval(() => {
       // Aba em segundo plano não busca — economiza rede e CPU do servidor.
-      if (document.visibilityState === 'visible') polled.current();
+      if (document.visibilityState === 'visible') rodar(polled.current);
     }, pollMs);
     return () => window.clearInterval(timer);
   }, [enabled, pollMs]);
+}
+
+/** Pra busca que roda uma vez só: repete quando a pessoa aperta "Tentar de novo". */
+export function useTentar(callback: () => void | Promise<void>) {
+  const saved = useRef(callback);
+  useEffect(() => { saved.current = callback; });
+  useEffect(() => {
+    const aoTentar = () => { rodar(saved.current); };
+    window.addEventListener(TENTAR_EVENT, aoTentar);
+    return () => window.removeEventListener(TENTAR_EVENT, aoTentar);
+  }, []);
 }

@@ -62,7 +62,8 @@ export function useInvestments(month?: string) {
       method: 'POST',
       body: JSON.stringify(invData),
     });
-    await refresh();
+    // Já salvou: se só a lista falhar, não pode parecer que não entrou.
+    await refresh().catch(() => {});
   };
 
   const update = async (id: string, invData: Partial<Investment>) => {
@@ -70,12 +71,14 @@ export function useInvestments(month?: string) {
       method: 'PUT',
       body: JSON.stringify(invData),
     });
-    await refresh();
+    // Já salvou: se só a lista falhar, não pode parecer que não entrou.
+    await refresh().catch(() => {});
   };
 
   const remove = async (id: string) => {
     await api(`/api/investments/${id}`, { method: 'DELETE' });
-    await refresh();
+    // Já salvou: se só a lista falhar, não pode parecer que não entrou.
+    await refresh().catch(() => {});
   };
 
   return { ...data, loading, create, update, remove, refresh };

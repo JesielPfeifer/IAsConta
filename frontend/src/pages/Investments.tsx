@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useInvestments } from '../hooks/useInvestments';
-import { TrendingUp, PiggyBank, Landmark, BarChart3, Plus, Trash2, Calendar, X } from 'lucide-react';
+import { History, TableProperties, Trash2 } from 'lucide-react';
+import { Cell, Dialog, Empty, Field, Figure, Loading, PageHead, Sheet } from '../components/ui';
+import { useConfirmar } from '../components/ConfirmModal';
 import dayjs from 'dayjs';
 
 function formatCurrency(value: number) {
@@ -8,43 +10,15 @@ function formatCurrency(value: number) {
 }
 
 function getTypeLabel(type: string): string {
-  if (type === 'RESERVA') return 'Reserva de Emergência';
-  if (type === 'RENDA_FIXA') return 'Renda Fixa';
-  if (type === 'RENDA_VARIAVEL') return 'Renda Variável';
+  if (type === 'RESERVA') return 'Reserva de emergência';
+  if (type === 'RENDA_FIXA') return 'Renda fixa';
+  if (type === 'RENDA_VARIAVEL') return 'Renda variável';
   return type;
-}
-
-function getTypeIcon(type: string) {
-  if (type === 'RESERVA') return PiggyBank;
-  if (type === 'RENDA_FIXA') return Landmark;
-  if (type === 'RENDA_VARIAVEL') return BarChart3;
-  return TrendingUp;
-}
-
-function getTypeColor(type: string): string {
-  if (type === 'RESERVA') return 'from-amber-500 to-amber-400';
-  if (type === 'RENDA_FIXA') return 'from-blue-500 to-blue-400';
-  if (type === 'RENDA_VARIAVEL') return 'from-purple-500 to-purple-400';
-  return 'from-emerald-500 to-emerald-400';
-}
-
-function getTypeBg(type: string): string {
-  if (type === 'RESERVA') return 'bg-amber-500/10 border-amber-500/20';
-  if (type === 'RENDA_FIXA') return 'bg-blue-500/10 border-blue-500/20';
-  if (type === 'RENDA_VARIAVEL') return 'bg-purple-500/10 border-purple-500/20';
-  return 'bg-emerald-500/10 border-emerald-500/20';
-}
-
-function getTypeText(type: string): string {
-  if (type === 'RESERVA') return 'text-amber-400';
-  if (type === 'RENDA_FIXA') return 'text-blue-400';
-  if (type === 'RENDA_VARIAVEL') return 'text-purple-400';
-  return 'text-emerald-400';
 }
 
 function getMonthLabel(month: string): string {
   const m = parseInt(month.split('-')[1], 10);
-  const names = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const names = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   return names[m - 1] || month;
 }
 
@@ -59,6 +33,8 @@ interface InvestmentForm {
 
 export default function Investments() {
   const { investments, byType, byMonth, loading, create, remove } = useInvestments();
+  const { perguntar, dialogo } = useConfirmar();
+  const [erro, setErro] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState<InvestmentForm>({
     type: 'RENDA_FIXA',
@@ -72,6 +48,7 @@ export default function Investments() {
     e.preventDefault();
     if (!form.amount || !form.month) return;
     setSaving(true);
+    setErro('');
     try {
       await create({
         type: form.type,
@@ -86,259 +63,155 @@ export default function Investments() {
         date: dayjs().format('YYYY-MM-DD'),
       });
       setShowModal(false);
+    } catch (err) {
+      setErro((err as Error).message);
     } finally {
       setSaving(false);
     }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Remover este investimento?')) return;
+    if (!(await perguntar({ title: 'Apagar o aporte', message: 'Ele sai do total guardado. Depois não dá pra voltar atrás.', confirmLabel: 'Apagar' }))) return;
     await remove(id);
   }
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-400" />
-      </div>
-    );
+    return <Loading />;
   }
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="relative overflow-hidden rounded-2xl border border-white/5 bg-gradient-to-b from-emerald-500/[0.06] via-gray-900 to-transparent p-6">
-        <div className="absolute inset-0 bg-gradient-to-b from-white/[0.02] to-transparent" />
-        <div className="relative flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium text-emerald-400/80">Carteira</p>
-            <h1 className="text-3xl font-bold tracking-tight text-white">Investimentos</h1>
-            <p className="text-sm text-gray-400">Reserva, renda fixa e renda variável</p>
+    <div className="space-y-4">
+      {dialogo}
+      <PageHead title="Investimentos">
+        <button type="button" onClick={() => setShowModal(true)} className="btn btn-ink">Anotar aporte</button>
+      </PageHead>
+
+      <section>
+        <div className="cells grid-cols-2 lg:grid-cols-4">
+          <Cell forte className="max-sm:col-span-2" label="Vocês já guardaram">
+            <Figure value={byType.total} large />
+          </Cell>
+          {TYPES.map((type) => {
+            const amount = byType[type] || 0;
+            return (
+              <Cell key={type} className="max-sm:last:col-span-2" label={<span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${CORES[TYPES.indexOf(type)]}`} />{getTypeLabel(type)}</span>} hint={byType.total > 0 ? `${Math.round((amount / byType.total) * 100)}% do total` : undefined}>
+                <Figure value={amount} />
+              </Cell>
+            );
+          })}
+        </div>
+        {byType.total > 0 && (
+          <div className="mt-3 flex h-3.5 gap-[3px] overflow-hidden rounded-full" aria-hidden="true">
+            {TYPES.map((type, i) => (byType[type] || 0) > 0 && (
+              <span key={type} className={CORES[i]} style={{ width: `${((byType[type] || 0) / byType.total) * 100}%` }} />
+            ))}
           </div>
-          <button
-            onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/30 active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            Novo Aporte
-          </button>
-        </div>
-      </div>
+        )}
+      </section>
 
-      {/* Type Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {TYPES.map((type) => {
-          const Icon = getTypeIcon(type);
-          const amount = byType[type] || 0;
-
-          return (
-            <div
-              key={type}
-              className={`rounded-2xl border ${getTypeBg(type)} hover:scale-[1.02] transition-all duration-300 p-5`}
-            >
-              <div className="flex items-center gap-3 mb-3">
-                <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getTypeColor(type)} flex items-center justify-center shadow-lg`}>
-                  <Icon className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-white">{getTypeLabel(type)}</p>
-                </div>
-              </div>
-              <p className={`text-2xl font-bold ${getTypeText(type)}`}>{formatCurrency(amount)}</p>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Total Card */}
-      <div className="rounded-2xl border border-white/5 bg-gradient-to-r from-emerald-500/10 to-gray-900 p-5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <TrendingUp className="w-5 h-5 text-emerald-400" />
-            <span className="text-sm font-medium text-gray-300">Total investido</span>
-          </div>
-          <span className="text-2xl font-bold text-emerald-400">{formatCurrency(byType.total)}</span>
-        </div>
-      </div>
-
-      {/* Monthly Table */}
-      <div className="rounded-2xl border border-white/5 bg-gray-900/70 overflow-hidden">
-        <div className="p-5 border-b border-white/5">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-emerald-400" />
-            Aportes Mensais
-          </h2>
-        </div>
+      <div className="lado-a-lado">
+      <Sheet title="Mês a mês" Icon={TableProperties} note={<span className="sm:hidden">em R$</span>} flush>
         {byMonth.length === 0 ? (
-          <div className="p-10 text-center text-gray-500 text-sm">
-            Nenhum aporte registrado. Clique em "Novo Aporte" para começar.
-          </div>
+          <Empty>
+            Vocês ainda não anotaram nenhum aporte.{' '}
+            <button type="button" onClick={() => setShowModal(true)} className="link">Anotar o primeiro</button>
+          </Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="ledger ledger-justa">
               <thead>
-                <tr className="border-b border-white/5">
-                  <th className="text-left px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wider">Mes</th>
-                  <th className="text-right px-5 py-3 text-xs font-medium text-amber-400 uppercase tracking-wider">Reserva</th>
-                  <th className="text-right px-5 py-3 text-xs font-medium text-blue-400 uppercase tracking-wider">Renda Fixa</th>
-                  <th className="text-right px-5 py-3 text-xs font-medium text-purple-400 uppercase tracking-wider">Renda Variavel</th>
-                  <th className="text-right px-5 py-3 text-xs font-medium text-emerald-400 uppercase tracking-wider">Total</th>
+                <tr>
+                  <th>Mês</th>
+                  <th className="num">Reserva</th>
+                  <th className="num">Fixa</th>
+                  <th className="num">Variável</th>
+                  <th className="num">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody>
                 {byMonth.map((row) => (
-                  <tr key={row.month} className="hover:bg-white/[0.01] transition-colors">
-                    <td className="px-5 py-3 text-sm font-medium text-white">
-                      {getMonthLabel(row.month)}/{row.month.split('-')[0]}
-                    </td>
-                    <td className="px-5 py-3 text-sm text-right text-amber-400">
-                      {row.RESERVA > 0 ? formatCurrency(row.RESERVA) : '-'}
-                    </td>
-                    <td className="px-5 py-3 text-sm text-right text-blue-400">
-                      {row.RENDA_FIXA > 0 ? formatCurrency(row.RENDA_FIXA) : '-'}
-                    </td>
-                    <td className="px-5 py-3 text-sm text-right text-purple-400">
-                      {row.RENDA_VARIAVEL > 0 ? formatCurrency(row.RENDA_VARIAVEL) : '-'}
-                    </td>
-                    <td className="px-5 py-3 text-sm text-right font-semibold text-emerald-400">
-                      {formatCurrency(row.total)}
-                    </td>
+                  <tr key={row.month}>
+                    <td className="font-medium">{getMonthLabel(row.month)}/{row.month.slice(2, 4)}</td>
+                    <td className="num text-ink-2">{valor(row.RESERVA)}</td>
+                    <td className="num text-ink-2">{valor(row.RENDA_FIXA)}</td>
+                    <td className="num text-ink-2">{valor(row.RENDA_VARIAVEL)}</td>
+                    <td className="num font-semibold">{valor(row.total)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-      </div>
+      </Sheet>
 
-      {/* Recent Investments */}
-      <div className="rounded-2xl border border-white/5 bg-gray-900/70 overflow-hidden">
-        <div className="p-5 border-b border-white/5">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-emerald-400" />
-            Aportes Recentes
-          </h2>
-        </div>
-        {investments.length === 0 ? (
-          <div className="p-10 text-center text-gray-500 text-sm">Nenhum aporte registrado.</div>
-        ) : (
-          <div className="divide-y divide-white/5">
-            {investments.slice(0, 20).map((inv) => {
-              const Icon = getTypeIcon(inv.type);
-              return (
-                <div key={inv.id} className="flex items-center justify-between px-5 py-3 hover:bg-white/[0.01] transition-colors">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${getTypeColor(inv.type)} flex items-center justify-center shrink-0`}>
-                      <Icon className="w-4 h-4 text-white" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-white truncate">{getTypeLabel(inv.type)}</p>
-                      <p className="text-xs text-gray-500">
-                        {getMonthLabel(inv.month)}/{inv.month.split('-')[0]}
-                        {inv.date && ` • ${dayjs(inv.date).format('DD/MM/YYYY')}`}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className={`text-sm font-semibold ${getTypeText(inv.type)}`}>
-                      {formatCurrency(inv.amount)}
-                    </span>
-                    <button
-                      onClick={() => handleDelete(inv.id)}
-                      className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
+      {investments.length > 0 && (
+        <Sheet title="O que guardaram por último" Icon={History} flush>
+          <table className="ledger ledger-justa">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Tipo</th>
+                <th className="num">Valor</th>
+                <th className="num"><span className="sr-only">Ações</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {investments.slice(0, 20).map((inv) => (
+                <tr key={inv.id}>
+                  <td className="text-ink-2">{inv.date ? dayjs(inv.date).format('DD/MM/YY') : `${getMonthLabel(inv.month)}/${inv.month.slice(2, 4)}`}</td>
+                  <td className="font-medium">{getTypeLabel(inv.type)}</td>
+                  <td className="num">{formatCurrency(inv.amount)}</td>
+                  <td className="num w-12">
+                    <button type="button" onClick={() => handleDelete(inv.id)} className="icon-btn icon-btn-due" title="Apagar aporte" aria-label="Apagar aporte">
+                      <Trash2 className="h-4 w-4" />
                     </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Sheet>
+      )}
       </div>
 
-      {/* New Investment Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="new-investment-title" onKeyDown={(e) => { if (e.key === 'Escape') setShowModal(false); }}>
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowModal(false)} />
-          <div className="relative bg-gray-900 border border-white/10 rounded-2xl w-full max-w-md p-6 shadow-2xl shadow-black/50">
-            <div className="flex items-center justify-between mb-6">
-              <h2 id="new-investment-title" className="text-lg font-semibold text-white flex items-center gap-2">
-                <TrendingUp className="w-5 h-5 text-emerald-400" />
-                Novo Aporte
-              </h2>
-              <button
-                onClick={() => setShowModal(false)}
-                className="p-1.5 text-gray-400 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <Dialog cor="guardado" title="Anotar aporte" onClose={() => setShowModal(false)}>
+          <form onSubmit={handleCreate} className="dialog-body space-y-4">
+            {erro && <p className="note note-due" role="alert">{erro}</p>}
+            <Field label="Onde">
+              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="input">
+                {TYPES.map((t) => (
+                  <option key={t} value={t}>{getTypeLabel(t)}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Valor (R$)">
+              <input type="number" step="0.01" min="0" placeholder="0,00" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="input" required autoFocus />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Conta em qual mês">
+                <input type="month" value={form.month} onChange={(e) => setForm({ ...form, month: e.target.value })} className="input" required />
+              </Field>
+              <Field label="Dia (opcional)">
+                <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="input" />
+              </Field>
             </div>
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1.5">Tipo</label>
-                <select
-                  value={form.type}
-                  onChange={(e) => setForm({ ...form, type: e.target.value })}
-                  className="w-full bg-gray-800 border border-white/5 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30 transition-all"
-                >
-                  {TYPES.map((t) => (
-                    <option key={t} value={t}>{getTypeLabel(t)}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1.5">Valor (R$)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  placeholder="0,00"
-                  value={form.amount}
-                  onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                  className="w-full bg-gray-800 border border-white/5 rounded-xl px-4 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30 transition-all"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1.5">Mês de referência</label>
-                <input
-                  type="month"
-                  value={form.month}
-                  onChange={(e) => setForm({ ...form, month: e.target.value })}
-                  className="w-full bg-gray-800 border border-white/5 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30 transition-all"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1.5">Data do aporte (opcional)</label>
-                <input
-                  type="date"
-                  value={form.date}
-                  onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  className="w-full bg-gray-800 border border-white/5 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30 transition-all"
-                />
-              </div>
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 border border-white/5 rounded-xl transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-emerald-500 hover:bg-emerald-600 rounded-xl transition-colors disabled:opacity-50 shadow-lg shadow-emerald-500/20"
-                >
-                  {saving ? 'Salvando...' : 'Adicionar'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowModal(false)} className="btn">Cancelar</button>
+              <button type="submit" disabled={saving} className="btn btn-ink">{saving ? 'Salvando' : 'Salvar'}</button>
+            </div>
+          </form>
+        </Dialog>
       )}
     </div>
   );
+}
+
+/** Do mais seguro ao mais arriscado, no petróleo desta tela. */
+const CORES = ['bg-[#0d6e78]', 'bg-[#2c828b]', 'bg-[#cdeaec] shadow-[inset_0_0_0_1.5px_#0d6e78]'];
+
+/** Zero fica quieto na tabela. */
+function valor(v: number) {
+  if (v === 0) return '0';
+  return <><span className="max-sm:hidden">R$ </span>{v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>;
 }

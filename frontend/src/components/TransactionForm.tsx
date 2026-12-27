@@ -1,7 +1,10 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import { api } from '../api/client';
-import { X } from 'lucide-react';
+import { Dialog, EscolheQuem, Field } from './ui';
 import dayjs from 'dayjs';
+
+/** Categorias que costumam ser receita vêm primeiro na lista. */
+const RENDA = /salário|salario|freelance|investimento|renda|extra/i;
 
 interface Category {
   id: string;
@@ -30,24 +33,30 @@ interface TransactionFormData {
   isFixed: boolean;
 }
 
+/** O que vai para a API: o que ficou em branco vira null. */
+type TransactionPayload = Omit<TransactionFormData, 'categoryId' | 'paymentMethod'> & {
+  categoryId: string | null;
+  paymentMethod: string | null;
+};
+
 interface Props {
   transaction?: {
     id: string;
     amount: number;
     description: string;
     type: string;
-    categoryId?: string;
+    categoryId?: string | null;
     category?: { id: string; name: string };
     person?: string;
     date: string;
     isShared?: boolean;
     categoryName?: string;
-    paymentMethod?: string;
+    paymentMethod?: string | null;
     totalInstallments?: number;
     currentInstallment?: number;
     isFixed?: boolean;
   } | null;
-  onSave: (data: TransactionFormData) => void;
+  onSave: (data: TransactionPayload) => void;
   onClose: () => void;
 }
 
@@ -106,142 +115,118 @@ export default function TransactionForm({ transaction, onSave, onClose }: Props)
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
-    if (!form.amount || form.amount <= 0) { setError('Valor deve ser maior que zero'); return; }
-    if (!form.description.trim()) { setError('Descrição é obrigatória'); return; }
+    if (!form.amount || form.amount <= 0) { setError('O valor precisa ser maior que zero.'); return; }
+    if (!form.description.trim()) { setError('Escreve com o que foi, como "mercado".'); return; }
 
     setLoading(true);
     try {
-      const payload = { ...form, date: new Date(form.date + 'T12:00:00.000Z').toISOString() };
+      // Campo vazio vai como null: a API recusa '' em categoria e mês.
+      const payload = {
+        ...form,
+        categoryId: form.categoryId || null,
+        paymentMethod: form.paymentMethod || null,
+        referenceMonth: form.referenceMonth || null,
+        date: new Date(form.date + 'T12:00:00.000Z').toISOString(),
+      };
       await onSave(payload);
     } catch (err: any) {
-      setError(err.message || 'Erro ao salvar');
+      setError(err.message || 'Não deu pra salvar. Tenta de novo.');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-      <div className="bg-gray-900 border border-gray-800 rounded-xl w-full max-w-md">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-800">
-          <h2 className="text-lg font-semibold text-white">
-            {isEditing ? 'Editar' : isExpense ? 'Nova Despesa' : 'Nova Receita'}
-          </h2>
-          <button onClick={onClose} className="p-1 hover:bg-gray-800 rounded text-gray-400 hover:text-white"><X className="w-5 h-5" /></button>
+    <Dialog cor={form.type === 'INCOME' ? 'entrada' : 'gasto'} title={isEditing ? 'Corrigir lançamento' : isExpense ? 'O que vocês gastaram?' : 'O que entrou?'} onClose={onClose} width="max-w-lg">
+      <form onSubmit={handleSubmit} className="dialog-body space-y-4">
+        {error && <div className="note note-due">{error}</div>}
+
+        <div className="seg" role="group" aria-label="Tipo">
+          {([['EXPENSE', 'Gasto'], ['INCOME', 'Entrada']] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={form.type === value}
+              onClick={() => updateField('type', value)}
+              className={form.type === value ? 'on' : ''}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          {error && <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2 text-red-400 text-sm">{error}</div>}
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-1">Tipo</label>
-              <select value={form.type} onChange={(e) => updateField('type', e.target.value as 'EXPENSE' | 'INCOME')} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
-                <option value="EXPENSE">Despesa</option>
-                <option value="INCOME">Receita</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-1">
-                {isExpense ? 'Valor da Despesa' : 'Valor do Crédito'}
-              </label>
-              <input type="number" step="0.01" min="0.01" value={form.amount || ''} onChange={(e) => updateField('amount', parseFloat(e.target.value) || 0)} required className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50" />
-            </div>
-          </div>
+        <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
+          <Field label={isExpense ? 'Com o quê' : 'De onde veio'}>
+            <input type="text" value={form.description} onChange={(e) => updateField('description', e.target.value)} required className="input" placeholder={isExpense ? 'Mercado' : 'Salário'} />
+          </Field>
+          <Field label="Valor (R$)">
+            <input type="number" step="0.01" min="0.01" value={form.amount || ''} onChange={(e) => updateField('amount', parseFloat(e.target.value) || 0)} required className="input" placeholder="0,00" />
+          </Field>
+        </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-400 mb-1">Descrição</label>
-            <input type="text" value={form.description} onChange={(e) => updateField('description', e.target.value)} required className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50" placeholder={isExpense ? "Ex: Supermercado" : "Ex: Salario"} />
-          </div>
+        <EscolheQuem label={isExpense ? 'Quem gastou' : 'Quem recebeu'} value={form.person} onChange={(p) => updateField('person', p)} />
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-1">Pessoa</label>
-              <select value={form.person} onChange={(e) => updateField('person', e.target.value as 'HUSBAND' | 'WIFE' | 'COUPLE')} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
-                <option value="HUSBAND">Marido</option>
-                <option value="WIFE">Esposa</option>
-                <option value="COUPLE">Casal</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-1">Data</label>
-              <input type="date" value={form.date} onChange={(e) => updateField('date', e.target.value)} required className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50" />
+        <div className="grid grid-cols-2 gap-3">
+        <Field label="Quando">
+          <input type="date" value={form.date} onChange={(e) => updateField('date', e.target.value)} required className="input" />
+        </Field>
+        <Field label="Categoria">
+          <select value={form.categoryId} onChange={(e) => updateField('categoryId', e.target.value)} required={isExpense} className="input">
+            <option value="">Escolhe uma</option>
+            {(isExpense
+              ? categories
+              : [
+                  ...categories.filter((c) => RENDA.test(c.name)),
+                  ...categories.filter((c) => !RENDA.test(c.name)),
+                ]
+            ).map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+          </select>
+        </Field>
+        </div>
 
-            <div>
-              <label className="block text-xs text-gray-400 mb-1">Mês de competência (opcional)</label>
-              <input type="month" value={(form.referenceMonth as string) || ''} onChange={(e) => updateField('referenceMonth', e.target.value || null)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50" />
-              <p className="text-[11px] text-gray-600 mt-0.5">Use quando o débito caiu num mês mas a conta é de outro (ex.: prestação de jul debitada em ago).</p>
-            </div>            </div>
-          </div>
-
-          {isExpense && (
-            <>
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-1">Categoria</label>
-                <select value={form.categoryId} onChange={(e) => updateField('categoryId', e.target.value)} required className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
-                  <option value="">Selecione...</option>
-                  {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+        {isExpense && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Como pagou">
+                <select value={form.paymentMethod} onChange={(e) => updateField('paymentMethod', e.target.value)} className="input">
+                  <option value="">Escolhe um</option>
+                  {paymentMethods.map((m) => (
+                    <option key={m.id} value={m.name}>{m.name}</option>
+                  ))}
+                  {/* Preserva valores legados que não estão na lista de métodos */}
+                  {form.paymentMethod &&
+                    !paymentMethods.some((m) => m.name === form.paymentMethod) && (
+                      <option value={form.paymentMethod}>{form.paymentMethod}</option>
+                    )}
                 </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1">Pagamento</label>
-                  <select
-                    value={form.paymentMethod}
-                    onChange={(e) => updateField('paymentMethod', e.target.value)}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                  >
-                    <option value="">Selecione...</option>
-                    {paymentMethods.map((m) => (
-                      <option key={m.id} value={m.name}>{m.name}</option>
-                    ))}
-                    {/* Preserva valores legados que não estão na lista de métodos */}
-                    {form.paymentMethod &&
-                      !paymentMethods.some((m) => m.name === form.paymentMethod) && (
-                        <option value={form.paymentMethod}>{form.paymentMethod}</option>
-                      )}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1">Parcelas</label>
-                  <input type="number" min="1" max="24" value={form.totalInstallments} onChange={(e) => updateField('totalInstallments', parseInt(e.target.value) || 1)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50" />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-6 pb-1">
-                <label className="flex items-center gap-2 text-sm text-gray-400 cursor-pointer">
-                  <input type="checkbox" checked={form.isShared} onChange={(e) => updateField('isShared', e.target.checked)} className="rounded bg-gray-800 border-gray-600 text-emerald-500 focus:ring-emerald-500/50" />
-                  Dividir com parceiro
-                </label>
-                <label className="flex items-center gap-2 text-sm text-gray-400 cursor-pointer">
-                  <input type="checkbox" checked={form.isFixed} onChange={(e) => updateField('isFixed', e.target.checked)} className="rounded bg-gray-800 border-gray-600 text-emerald-500 focus:ring-emerald-500/50" />
-                  Conta fixa
-                </label>
-              </div>
-            </>
-          )}
-
-          {!isExpense && (
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-1">Categoria</label>
-              <select value={form.categoryId} onChange={(e) => updateField('categoryId', e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
-                <option value="">Selecione...</option>
-                {categories
-                  .filter(c => /salário|salario|freelance|investimento|renda|extra/i.test(c.name))
-                  .map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
-                {categories
-                  .filter(c => !/salário|salario|freelance|investimento|renda|extra/i.test(c.name))
-                  .map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
-              </select>
+              </Field>
+              <Field label="Parcelas">
+                <input type="number" min="1" max="24" value={form.totalInstallments} onChange={(e) => updateField('totalInstallments', parseInt(e.target.value) || 1)} className="input" />
+              </Field>
             </div>
-          )}
 
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2.5 rounded-lg text-sm transition-colors">Cancelar</button>
-            <button type="submit" disabled={loading} className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors">{loading ? 'Salvando...' : 'Salvar'}</button>
-          </div>
-        </form>
-      </div>
-    </div>
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={form.isShared} onChange={(e) => updateField('isShared', e.target.checked)} />
+                Dividir entre os dois
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={form.isFixed} onChange={(e) => updateField('isFixed', e.target.checked)} />
+                Vem todo mês
+              </label>
+            </div>
+          </>
+        )}
+
+        <Field label="Contar em outro mês (opcional)" help="Serve pra conta que é de um mês e só foi debitada no outro, como a prestação de julho que caiu em agosto.">
+          <input type="month" value={(form.referenceMonth as string) || ''} onChange={(e) => updateField('referenceMonth', e.target.value || null)} className="input" />
+        </Field>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" onClick={onClose} className="btn">Cancelar</button>
+          <button type="submit" disabled={loading} className="btn btn-ink">{loading ? 'Salvando' : 'Salvar'}</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
-import { CreditCard, Wallet, Plus, Trash2, Pencil, Check, X, Loader2 } from 'lucide-react';
+import { CreditCard, Pencil, Trash2 } from 'lucide-react';
+import { useTentar } from '../hooks/useAutoRefresh';
 import { api } from '../api/client';
+import { Loading, Sheet } from './ui';
+import { useConfirmar } from './ConfirmModal';
 
 interface PaymentMethod {
   id: string;
@@ -8,9 +11,6 @@ interface PaymentMethod {
   type: 'CARD' | 'ACCOUNT';
   active: boolean;
 }
-
-const inputClass =
-  'w-full bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30';
 
 interface MethodRowProps {
   m: PaymentMethod;
@@ -29,14 +29,9 @@ interface MethodRowProps {
 function MethodRow({ m, editing, busyId, onStartEdit, onRename, onCancelEdit, onToggleType, onDelete }: MethodRowProps) {
   const isEditing = editing?.id === m.id;
   return (
-    <div className="flex items-center justify-between gap-3 bg-white/[0.03] border border-white/10 rounded-xl px-4 py-2.5">
-      <div className="flex items-center gap-2.5 min-w-0">
-        {m.type === 'CARD' ? (
-          <CreditCard className="w-4 h-4 text-violet-400 shrink-0" />
-        ) : (
-          <Wallet className="w-4 h-4 text-emerald-400 shrink-0" />
-        )}
-        {isEditing ? (
+    <div className="flex items-center justify-between gap-2 border-b border-line py-1.5">
+      {isEditing ? (
+        <>
           <input
             autoFocus
             value={editing.name}
@@ -45,50 +40,30 @@ function MethodRow({ m, editing, busyId, onStartEdit, onRename, onCancelEdit, on
               if (e.key === 'Enter') onRename(m.id);
               if (e.key === 'Escape') onCancelEdit();
             }}
-            className={inputClass + ' py-1.5 max-w-[220px]'}
+            aria-label="Nome"
+            className="input"
           />
-        ) : (
-          <span className="text-sm text-white truncate">{m.name}</span>
-        )}
-        <button
-          onClick={() => onToggleType(m.id, m.type)}
-          title={m.type === 'CARD' ? 'Mudar para valor em conta' : 'Mudar para cartão de crédito'}
-          className={`text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full border transition-colors ${
-            m.type === 'CARD'
-              ? 'bg-violet-500/10 text-violet-300 border-violet-500/20 hover:bg-violet-500/20'
-              : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20'
-          }`}
-        >
-          {m.type === 'CARD' ? 'Cartão' : 'Em conta'}
-        </button>
-      </div>
-      <div className="flex items-center gap-1 shrink-0">
-        {isEditing ? (
-          <>
-            <button onClick={() => onRename(m.id)} className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/10 transition-colors">
-              <Check className="w-4 h-4" />
+          <button type="button" onClick={() => onRename(m.id)} className="btn btn-ink btn-sm">Salvar</button>
+          <button type="button" onClick={onCancelEdit} className="btn btn-sm">Cancelar</button>
+        </>
+      ) : (
+        <>
+          <span className="truncate font-medium">{m.name}</span>
+          <span className="flex shrink-0 items-center gap-0.5">
+            <button type="button" onClick={() => onToggleType(m.id, m.type)} disabled={busyId === m.id} className="link mr-2 whitespace-nowrap text-[15px] text-ink-2">
+              {m.type === 'CARD' ? 'tirar do cartão' : 'mover pra cartão'}
             </button>
-            <button onClick={onCancelEdit} className="p-1.5 rounded-lg text-gray-400 hover:bg-white/5 transition-colors">
-              <X className="w-4 h-4" />
-            </button>
-          </>
-        ) : (
-          <>
-            <button onClick={() => onStartEdit(m)} title="Renomear" className="p-1.5 rounded-lg text-gray-400 hover:bg-white/5 hover:text-white transition-colors">
-              <Pencil className="w-4 h-4" />
-            </button>
-            <button onClick={() => onDelete(m.id, m.name)} title="Excluir" className="p-1.5 rounded-lg text-gray-400 hover:bg-red-500/10 hover:text-red-400 transition-colors">
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </>
-        )}
-        {busyId === m.id && <Loader2 className="w-4 h-4 animate-spin text-gray-500" />}
-      </div>
+            <button type="button" onClick={() => onStartEdit(m)} title="Renomear" aria-label={`Renomear ${m.name}`} className="icon-btn"><Pencil className="h-4 w-4" /></button>
+            <button type="button" onClick={() => onDelete(m.id, m.name)} title="Apagar" aria-label={`Apagar ${m.name}`} className="icon-btn icon-btn-due"><Trash2 className="h-4 w-4" /></button>
+          </span>
+        </>
+      )}
     </div>
   );
 }
 
 export default function PaymentMethodsCard() {
+  const { perguntar, dialogo } = useConfirmar();
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
@@ -110,6 +85,7 @@ export default function PaymentMethodsCard() {
     }
   }, []);
 
+  useTentar(load);
   useEffect(() => {
     load();
   }, [load]);
@@ -129,10 +105,10 @@ export default function PaymentMethodsCard() {
         body: JSON.stringify({ name, type: newType }),
       });
       setNewName('');
-      flash(true, `"${name}" adicionado!`);
+      flash(true, `${name} entrou na lista.`);
       await load();
     } catch (err: any) {
-      flash(false, err.message || 'Erro ao adicionar');
+      flash(false, err.message || 'Não deu pra adicionar. Tenta de novo.');
     } finally {
       setCreating(false);
     }
@@ -149,10 +125,10 @@ export default function PaymentMethodsCard() {
         body: JSON.stringify({ name }),
       });
       setEditing(null);
-      flash(true, 'Nome atualizado!');
+      flash(true, 'Nome trocado.');
       await load();
     } catch (err: any) {
-      flash(false, err.message || 'Erro ao renomear');
+      flash(false, err.message || 'Não deu pra renomear. Tenta de novo.');
     } finally {
       setBusyId(null);
     }
@@ -167,21 +143,21 @@ export default function PaymentMethodsCard() {
       });
       await load();
     } catch (err: any) {
-      flash(false, err.message || 'Erro ao alterar tipo');
+      flash(false, err.message || 'Não deu pra mudar. Tenta de novo.');
     } finally {
       setBusyId(null);
     }
   }
 
   async function handleDelete(id: string, name: string) {
-    if (!window.confirm(`Excluir "${name}"?`)) return;
+    if (!(await perguntar({ title: `Apagar ${name}`, message: 'Sai da lista de formas de pagamento.', confirmLabel: 'Apagar' }))) return;
     setBusyId(id);
     try {
       await api(`/api/payment-methods/${id}`, { method: 'DELETE' });
-      flash(true, `"${name}" excluído.`);
+      flash(true, `${name} saiu da lista.`);
       await load();
     } catch (err: any) {
-      flash(false, err.message || 'Erro ao excluir');
+      flash(false, err.message || 'Não deu pra apagar. Tenta de novo.');
     } finally {
       setBusyId(null);
     }
@@ -190,94 +166,61 @@ export default function PaymentMethodsCard() {
   const cards = methods.filter((m) => m.type === 'CARD');
   const accounts = methods.filter((m) => m.type === 'ACCOUNT');
 
-  return (
-    <section className="bg-gray-900/50 border border-white/10 rounded-2xl p-6 space-y-4">
-      <div className="flex items-center gap-2 pb-2 border-b border-white/5">
-        <CreditCard className="w-4 h-4 text-violet-400" />
-        <h2 className="text-sm font-semibold text-white uppercase tracking-wider">Cartões e Métodos de Pagamento</h2>
-      </div>
+  const list = (title: string, items: PaymentMethod[], empty: string) => (
+    <div>
+      <h3 className="border-b border-line pb-2 text-[15px] font-semibold text-ink-2">{title}</h3>
+      {items.length === 0 && <p className="py-2 text-ink-2">{empty}</p>}
+      {items.map((m) => (
+        <MethodRow
+          key={m.id}
+          m={m}
+          editing={editing}
+          busyId={busyId}
+          onStartEdit={(row) => setEditing({ id: row.id, name: row.name })}
+          onRename={handleRename}
+          onCancelEdit={() => setEditing(null)}
+          onToggleType={handleToggleType}
+          onDelete={handleDelete}
+        />
+      ))}
+    </div>
+  );
 
-      <p className="text-sm text-gray-400 leading-relaxed">
-        Cartões de crédito entram no total do cartão na dashboard. Métodos "em conta" (débito,
-        dinheiro, Pix) são pagamentos com o valor já descontado da conta.
+  return (
+    <Sheet title="Cartões e formas de pagamento" cor="conta" Icon={CreditCard}>
+      {dialogo}
+      <p className="mb-4 max-w-[62ch] text-ink-2">
+        Compra no cartão vai pra fatura. Débito, dinheiro e PIX saem da conta na hora.
       </p>
 
-      {msg && (
-        <div className={`rounded-lg px-4 py-2.5 text-sm ${msg.ok ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
-          {msg.text}
+      {msg && <div className={`note mb-4 ${msg.ok ? 'note-paid' : 'note-due'}`}>{msg.text}</div>}
+
+      {loading ? (
+        <Loading />
+      ) : (
+        <div className="grid gap-y-4">
+          {list('Cartão de crédito', cards, 'Nenhum cartão.')}
+          {list('Direto da conta', accounts, 'Nada aqui ainda.')}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2">
         <input
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-          placeholder="Nome (ex: Cartão Inter)"
-          className={inputClass + ' flex-1 min-w-[180px]'}
+          placeholder="Cartão Inter"
+          aria-label="Nome da forma de pagamento"
+          className="input min-w-[180px] !w-auto flex-1"
         />
-        <select
-          value={newType}
-          onChange={(e) => setNewType(e.target.value as 'CARD' | 'ACCOUNT')}
-          className="bg-gray-800 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 [color-scheme:dark]"
-        >
+        <select value={newType} onChange={(e) => setNewType(e.target.value as 'CARD' | 'ACCOUNT')} aria-label="Tipo" className="input !w-auto">
           <option value="CARD">Cartão de crédito</option>
-          <option value="ACCOUNT">Em conta</option>
+          <option value="ACCOUNT">Direto da conta</option>
         </select>
-        <button
-          onClick={handleCreate}
-          disabled={creating || !newName.trim()}
-          className="flex items-center gap-2 bg-gradient-to-r from-violet-600 to-violet-500 hover:from-violet-500 hover:to-violet-400 disabled:opacity-40 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-all"
-        >
-          {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-          Adicionar
+        <button type="button" onClick={handleCreate} disabled={creating || !newName.trim()} className="btn">
+          {creating ? 'Salvando' : 'Incluir'}
         </button>
       </div>
-
-      {loading ? (
-        <p className="text-sm text-gray-500">Carregando...</p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-violet-300 uppercase tracking-wider flex items-center gap-1.5">
-              <CreditCard className="w-3.5 h-3.5" /> Cartões de crédito ({cards.length})
-            </p>
-            {cards.length === 0 && <p className="text-sm text-gray-600">Nenhum cartão cadastrado.</p>}
-            {cards.map((m) => (
-              <MethodRow
-                key={m.id}
-                m={m}
-                editing={editing}
-                busyId={busyId}
-                onStartEdit={(row) => setEditing({ id: row.id, name: row.name })}
-                onRename={handleRename}
-                onCancelEdit={() => setEditing(null)}
-                onToggleType={handleToggleType}
-                onDelete={handleDelete}
-              />
-            ))}
-          </div>
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
-              <Wallet className="w-3.5 h-3.5" /> Valor em conta ({accounts.length})
-            </p>
-            {accounts.length === 0 && <p className="text-sm text-gray-600">Nenhum método em conta.</p>}
-            {accounts.map((m) => (
-              <MethodRow
-                key={m.id}
-                m={m}
-                editing={editing}
-                busyId={busyId}
-                onStartEdit={(row) => setEditing({ id: row.id, name: row.name })}
-                onRename={handleRename}
-                onCancelEdit={() => setEditing(null)}
-                onToggleType={handleToggleType}
-                onDelete={handleDelete}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-    </section>
+    </Sheet>
   );
 }

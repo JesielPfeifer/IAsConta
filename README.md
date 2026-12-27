@@ -1,10 +1,7 @@
 # IAsConta
 
-<p align="center">
-  <img src="frontend/public/mascote.svg" alt="Mascote do IAsConta — duas moedas e um robô sorridente" width="180" />
-</p>
 <h1 align="center">IAsConta</h1>
-<p align="center"><em>"— E as conta?" "— A IA resolve." 💬</em></p>
+<p align="center"><em>"E as conta?" "A IA resolve."</em></p>
 
 Finanças pessoais para casais, com inteligência artificial integrada ao WhatsApp e Open Finance.
 
@@ -12,7 +9,9 @@ Finanças pessoais para casais, com inteligência artificial integrada ao WhatsA
 
 ## Funcionalidades
 
-- **Dashboard do casal** — saldo, receitas, despesas, comparação mensal e divisão por pessoa (marido/esposa/casal)
+- **Conversa** — tela inicial: cada gasto vira um balão com quem gastou, a conta atrasada aparece com o botão de pagar, e dá pra escrever "gastei 50 no mercado" que ele anota
+- **Instalável no celular** — "Adicionar à Tela de Início" no iPhone e no Android, sem loja (manifesto + ícones; sem service worker)
+- **Mês** — saldo, receitas, despesas, comparação mensal e divisão por pessoa (marido/esposa/casal)
 - **Transações** — categorias, métodos de pagamento configuráveis, parcelamento com propagação de edição/exclusão entre parcelas do mesmo grupo
 - **Contas fixas (bills)** — recorrentes, com vencimento e controle de pagamento
 - **Metas** — acompanhamento mensal com barra de progresso (ex.: reserva de emergência, viagem)
@@ -20,7 +19,7 @@ Finanças pessoais para casais, com inteligência artificial integrada ao WhatsA
 - **Rendas fixas** — registro de salários e rendas recorrentes por pessoa
 - **Saúde financeira** — indicador do mês atual + previsão do próximo + parcelas que terminam em até 3 meses
 - **Bot WhatsApp** (Evolution API + Baileys) — NLP em 3 camadas: comandos explícitos → regex local (150+ mapeamentos) → Groq (Llama 3.3 70B), com estado de conversa para perguntas rápidas (conta fixa? parcelado?)
-- **Chat IA** integrado no painel web (Groq)
+- **Chat IA** na própria conversa (Groq); anotar gasto não depende de IA
 - **Open Finance via Pluggy** — sincronização de contas bancárias, cartões de crédito, faturas e parcelas com dedupe por `externalId` e webhooks
 - **Importação de planilha** (Nubank CSV, Caixa PDF, xlsx)
 - **Vínculo de casal** — convite por token, despesas compartilhadas e detecção de pessoa por nome

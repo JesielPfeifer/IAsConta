@@ -1,7 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Repeat, Plus, Trash2, Pencil, Check, X, Loader2, CalendarCheck } from 'lucide-react';
+import { Pencil, Repeat, Trash2 } from 'lucide-react';
+import { usePessoas } from '../lib/pessoas';
 import { api } from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { Empty, Loading, Sheet, OpcoesQuem } from './ui';
+import { useConfirmar } from './ConfirmModal';
 
 interface FixedIncome {
   id: string;
@@ -10,15 +13,6 @@ interface FixedIncome {
   person: 'HUSBAND' | 'WIFE' | 'COUPLE' | null;
   active: boolean;
 }
-
-const PERSON_LABEL: Record<string, string> = {
-  HUSBAND: 'Marido',
-  WIFE: 'Esposa',
-  COUPLE: 'Casal',
-};
-
-const inputClass =
-  'w-full bg-gray-900/60 border border-white/5 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30 transition-all duration-200 placeholder-gray-600';
 
 function parseNumber(input: string): number {
   if (!input || !input.trim()) return 0;
@@ -36,6 +30,7 @@ function formatCurrency(value: number) {
 }
 
 export default function FixedIncomesCard({ className = '' }: { className?: string }) {
+  const { perguntar, dialogo } = useConfirmar();
   const [incomes, setIncomes] = useState<FixedIncome[]>([]);
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
@@ -78,10 +73,10 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
       });
       setNewName('');
       setNewAmount('');
-      flash(true, `"${name}" (${formatCurrency(amount)}) salvo! Ele entra todo mês ao lançar.`);
+      flash(true, `${name} entrou na lista, com ${formatCurrency(amount)} por mês.`);
       await load();
     } catch (err: any) {
-      flash(false, err.message || 'Erro ao salvar');
+      flash(false, err.message || 'Não deu pra salvar. Tenta de novo.');
     } finally {
       setCreating(false);
     }
@@ -99,24 +94,24 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
         body: JSON.stringify({ name, amount, person: editing.person }),
       });
       setEditing(null);
-      flash(true, 'Renda atualizada!');
+      flash(true, 'Renda atualizada.');
       await load();
     } catch (err: any) {
-      flash(false, err.message || 'Erro ao atualizar');
+      flash(false, err.message || 'Não deu pra atualizar. Tenta de novo.');
     } finally {
       setBusyId(null);
     }
   }
 
   async function handleDelete(id: string, name: string) {
-    if (!window.confirm(`Excluir "${name}"?`)) return;
+    if (!(await perguntar({ title: `Apagar ${name}`, message: 'Sai das rendas fixas. O que já foi posto no mês continua lá.', confirmLabel: 'Apagar' }))) return;
     setBusyId(id);
     try {
       await api(`/api/fixed-incomes/${id}`, { method: 'DELETE' });
-      flash(true, `"${name}" excluído.`);
+      flash(true, `${name} saiu da lista.`);
       await load();
     } catch (err: any) {
-      flash(false, err.message || 'Erro ao excluir');
+      flash(false, err.message || 'Não deu pra apagar. Tenta de novo.');
     } finally {
       setBusyId(null);
     }
@@ -135,14 +130,14 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
         { method: 'POST', body: JSON.stringify({}) }
       );
       if (result.created.length > 0) {
-        flash(true, `Lançadas no mês: ${result.created.join(', ')}`);
+        flash(true, `Entrou neste mês: ${result.created.join(', ')}`);
       } else if (result.skipped.length > 0) {
-        flash(true, `Já lançadas neste mês: ${result.skipped.join(', ')}`);
+        flash(true, `Já estava no mês: ${result.skipped.join(', ')}`);
       } else {
-        flash(true, 'Nenhuma renda fixa ativa para lançar.');
+        flash(true, 'Ainda não tem renda fixa pra somar.');
       }
     } catch (err: any) {
-      flash(false, err.message || 'Erro ao lançar rendas');
+      flash(false, err.message || 'Não deu pra somar as rendas. Tenta de novo.');
     } finally {
       setApplying(false);
     }
@@ -151,133 +146,70 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
   const total = incomes.filter((i) => i.active).reduce((s, i) => s + i.amount, 0);
 
   return (
-    <section className={`bg-gray-900/80 backdrop-blur-sm border border-white/5 rounded-2xl bg-gradient-to-b from-white/[0.02] to-transparent shadow-xl shadow-black/20 overflow-hidden ${className}`}>
-      <div className="flex items-center gap-2.5 px-5 py-4 border-b border-white/5">
-        <Repeat className="w-4 h-4 text-emerald-400" />
-        <h2 className="text-sm font-semibold text-white uppercase tracking-wide">Rendas Fixas Mensais</h2>
-        <span className="ml-auto text-xs text-gray-500">Total: <span className="text-emerald-400 font-semibold">{formatCurrency(total)}</span>/mês</span>
-      </div>
+    <Sheet title="Rendas fixas" cor="entrada" Icon={Repeat} note={<span className="money">{formatCurrency(total)} por mês</span>} className={className} flush>
+      {dialogo}
+      <p className="py-3 text-[15px] text-ink-2">
+        O que entra todo mês, como o salário de cada um ou um aluguel. “Pôr no mês” soma tudo de uma vez e não repete o que já estava lá.
+      </p>
 
-      <div className="p-5 space-y-4">
-        <p className="text-xs text-gray-500 leading-relaxed">
-          Salário do marido, da esposa e outras entradas fixas (aluguel recebido, renda extra...).
-          Cadastre aqui e clique em <strong className="text-emerald-400">Lançar no mês</strong> para que
-          entrem automaticamente como receita todo mês (não duplica se lançar de novo).
-        </p>
+      {msg && <div className={`note mb-4 ${msg.ok ? 'note-paid' : 'note-due'}`}>{msg.text}</div>}
 
-        {msg && (
-          <div className={`rounded-lg px-4 py-2.5 text-sm ${msg.ok ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
-            {msg.text}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 iasconta-fixed-incomes-add">
-          <input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-            placeholder="Nome (ex: Salário Jesiel)"
-            className={inputClass}
-          />
-          <input
-            value={newAmount}
-            onChange={(e) => setNewAmount(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-            placeholder="Valor (ex: 5240,66)"
-            inputMode="decimal"
-            className={inputClass}
-          />
-          <select
-            value={newPerson}
-            onChange={(e) => setNewPerson(e.target.value as 'HUSBAND' | 'WIFE' | 'COUPLE')}
-            className={inputClass + ' [color-scheme:dark]'}
-          >
-            <option value="HUSBAND">Marido</option>
-            <option value="WIFE">Esposa</option>
-            <option value="COUPLE">Casal</option>
-          </select>
-          <button
-            onClick={handleCreate}
-            disabled={creating || !newName.trim() || parseNumber(newAmount) <= 0}
-            className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-all"
-          >
-            {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-            Adicionar
-          </button>
-        </div>
-
-        <div className="space-y-2">
-          {loading && <p className="text-sm text-gray-500">Carregando...</p>}
-          {!loading && incomes.length === 0 && (
-            <p className="text-sm text-gray-600 italic">Nenhuma renda fixa cadastrada ainda.</p>
-          )}
-          {incomes.map((inc) => (
-            <div key={inc.id} className="flex items-center justify-between gap-3 bg-white/[0.03] border border-white/5 rounded-xl px-4 py-2.5">
-              {editing?.id === inc.id ? (
-                <div className="flex flex-wrap items-center gap-2 flex-1">
-                  <input
-                    value={editing.name}
-                    onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                    className={inputClass + ' max-w-[220px] py-1.5'}
-                  />
-                  <input
-                    value={editing.amount}
-                    onChange={(e) => setEditing({ ...editing, amount: e.target.value })}
-                    inputMode="decimal"
-                    className={inputClass + ' max-w-[120px] py-1.5'}
-                  />
-                  <select
-                    value={editing.person}
-                    onChange={(e) => setEditing({ ...editing, person: e.target.value })}
-                    className={inputClass + ' max-w-[140px] py-1.5 [color-scheme:dark]'}
-                  >
-                    <option value="HUSBAND">Marido</option>
-                    <option value="WIFE">Esposa</option>
-                    <option value="COUPLE">Casal</option>
-                  </select>
-                  <button onClick={() => handleSaveEdit(inc.id)} className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/10 transition-colors">
-                    <Check className="w-4 h-4" />
+      <div className="border-t border-line">
+        {loading && <Loading />}
+        {!loading && incomes.length === 0 && <Empty>Ainda não tem nada que entra todo mês.</Empty>}
+        {incomes.map((inc) => (
+          <div key={inc.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-1.5">
+            {editing?.id === inc.id ? (
+              <div className="flex flex-1 flex-wrap items-center gap-2">
+                <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} aria-label="Nome" className="input min-w-[140px] !w-auto flex-1" />
+                <input value={editing.amount} onChange={(e) => setEditing({ ...editing, amount: e.target.value })} inputMode="decimal" aria-label="Valor" className="input !w-28" />
+                <select value={editing.person} onChange={(e) => setEditing({ ...editing, person: e.target.value })} aria-label="De quem" className="input !w-auto">
+                  <OpcoesQuem />
+                </select>
+                <button type="button" onClick={() => handleSaveEdit(inc.id)} disabled={busyId === inc.id} className="btn btn-ink btn-sm">Salvar</button>
+                <button type="button" onClick={() => setEditing(null)} className="btn btn-sm">Cancelar</button>
+              </div>
+            ) : (
+              <>
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{inc.name}</p>
+                  <p className="text-[15px] text-ink-2"><NomeDe p={inc.person} />{inc.active ? '' : ', parada'}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <span className="money mr-2 font-medium">{formatCurrency(inc.amount)}</span>
+                  <button type="button" onClick={() => setEditing({ id: inc.id, name: inc.name, amount: String(inc.amount).replace('.', ','), person: inc.person || 'COUPLE' })} title="Editar" aria-label={`Editar ${inc.name}`} className="icon-btn">
+                    <Pencil className="h-4 w-4" />
                   </button>
-                  <button onClick={() => setEditing(null)} className="p-1.5 rounded-lg text-gray-400 hover:bg-white/5 transition-colors">
-                    <X className="w-4 h-4" />
+                  <button type="button" onClick={() => handleDelete(inc.id, inc.name)} disabled={busyId === inc.id} title="Apagar" aria-label={`Apagar ${inc.name}`} className="icon-btn icon-btn-due">
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
-              ) : (
-                <>
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Repeat className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-sm text-white truncate">{inc.name}</p>
-                      <p className="text-xs text-gray-500">
-                        {PERSON_LABEL[inc.person || ''] || 'Casal'} · {inc.active ? 'ativo' : 'inativo'}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-sm font-semibold text-emerald-400">{formatCurrency(inc.amount)}</span>
-                    <button onClick={() => setEditing({ id: inc.id, name: inc.name, amount: String(inc.amount).replace('.', ','), person: inc.person || 'COUPLE' })} title="Editar" className="p-1.5 rounded-lg text-gray-400 hover:bg-white/5 hover:text-white transition-colors">
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleDelete(inc.id, inc.name)} title="Excluir" className="p-1.5 rounded-lg text-gray-400 hover:bg-red-500/10 hover:text-red-400 transition-colors">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                    {busyId === inc.id && <Loader2 className="w-4 h-4 animate-spin text-gray-500" />}
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
 
-        <button
-          onClick={handleApply}
-          disabled={applying || incomes.length === 0}
-          className="flex items-center justify-center gap-2 w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white px-4 py-3 rounded-xl text-sm font-semibold transition-all"
-        >
-          {applying ? <Loader2 className="w-4 h-4 animate-spin" /> : <CalendarCheck className="w-4 h-4" />}
-          Lançar rendas no mês atual
+      <div className="flex flex-wrap items-center gap-2 py-3 iasconta-fixed-incomes-add">
+        <input value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleCreate()} placeholder="Outra renda" aria-label="Nome da renda" className="input min-w-[150px] !w-auto flex-1" />
+        <input value={newAmount} onChange={(e) => setNewAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleCreate()} placeholder="0,00" inputMode="decimal" aria-label="Valor da renda" className="input !w-28 text-right" />
+        <select value={newPerson} onChange={(e) => setNewPerson(e.target.value as 'HUSBAND' | 'WIFE' | 'COUPLE')} aria-label="De quem" className="input !w-auto">
+          <OpcoesQuem />
+        </select>
+        <button type="button" onClick={handleCreate} disabled={creating || !newName.trim() || parseNumber(newAmount) <= 0} className="btn">
+          {creating ? 'Salvando' : 'Incluir'}
         </button>
       </div>
-    </section>
+
+      <div className="border-t border-line py-3">
+        <button type="button" onClick={handleApply} disabled={applying || incomes.length === 0} className="btn btn-ink">
+          {applying ? 'Somando' : 'Pôr no mês'}
+        </button>
+      </div>
+    </Sheet>
   );
+}
+
+function NomeDe({ p }: { p: string | null }) {
+  return <>{usePessoas().nome(p)}</>;
 }

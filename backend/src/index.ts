@@ -31,6 +31,7 @@ import { processMessage } from "./bot/nlp/parser.js";
 import { parseNubankCSV } from "./parsers/nubank-csv.js";
 import { parseCaixaPDF } from "./parsers/caixa-pdf.js";
 import { callApi } from "./bot/client.js";
+import { brl } from "./lib/money.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -282,6 +283,7 @@ app.post("/webhook/evolution", async (req, res) => {
                       platform: "whatsapp",
                       rawMessage: `Nubank CSV import: ${tx.description}`,
                       senderInfo: { senderId, senderName },
+                      userId: botUserId,
                     });
                     imported++;
                   } catch (e) {
@@ -310,6 +312,7 @@ app.post("/webhook/evolution", async (req, res) => {
                       platform: "whatsapp",
                       rawMessage: `Caixa PDF import: ${tx.description}`,
                       senderInfo: { senderId, senderName },
+                      userId: botUserId,
                     });
                     imported++;
                   } catch (e) {
@@ -318,7 +321,7 @@ app.post("/webhook/evolution", async (req, res) => {
                 }
                 const periodStr = parsed.metadata?.period || "periodo nao identificado";
                 const totalStr = parsed.metadata?.totalAmount
-                  ? `Total da fatura: R$${parsed.metadata.totalAmount.toFixed(2).replace(".", ",")}`
+                  ? `Total da fatura: ${brl(parsed.metadata.totalAmount)}`
                   : "";
                 await sendMessage(instanceName, senderId, `Fatura Caixa processada (${periodStr}): ${imported} gastos mapeados. ${totalStr}`);
               } else {

@@ -1,19 +1,20 @@
 import { callApi } from '../client.js';
 import { chatWithGroq } from './groq.js';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma.js';
+import { brl } from '../../lib/money.js';
 
 export interface CommandResult {
   handled: boolean;
   message: string;
 }
 
-const COMMANDS_HELP = `📋 *O que eu posso fazer:*\n
-📊 *Consultar* — _saldo_, _gastos_, _contas a vencer_, _saude_
-💡 *Dicas* — _onde economizar_, _mes que mais gastei_
-📈 *Investimentos* — _investimentos_
-🎯 *Metas* — _meta_ (ou _meta casa_)
-✍️ *Registrar* — envie o gasto direto, ex: \"gastei 40 no crepe\" ou \"recebi 3000\"
-❓ *Ajuda* — _ajuda_ para ver esta lista`;
+const COMMANDS_HELP = `*O que eu posso fazer:*\n
+*Consultar*: _saldo_, _gastos_, _contas a vencer_, _saude_
+*Dicas*: _onde economizar_, _mes que mais gastei_
+*Investimentos*: _investimentos_
+*Metas*: _meta_ (ou _meta casa_)
+*Registrar*: envie o gasto direto, ex: \"gastei 40 no crepe\" ou \"recebi 3000\"
+*Ajuda*: _ajuda_ para ver esta lista`;
 
 export async function handleFinancialCommand(
   text: string,
@@ -33,11 +34,10 @@ export async function handleFinancialCommand(
     const greeting = greetings[Math.floor(Math.random() * greetings.length)];
     return {
       handled: true,
-      message: `${greeting} 😊 Sou o assistente financeiro do casal!\n\n${COMMANDS_HELP}`,
+      message: `${greeting} Aqui é o IAsConta. Pode mandar gasto, receita ou pergunta.\n\n${COMMANDS_HELP}`,
     };
   }
 
-  const prisma = new PrismaClient();
 
   // --- SALDO / RESUMO ---
   if (/^(saldo|resumo|balanco|balanço|extrato)$/i.test(lower) ||
@@ -59,22 +59,22 @@ export async function handleFinancialCommand(
       const hExp = percentage?.husband?.expense ?? 0;
       const wExp = percentage?.wife?.expense ?? 0;
 
-      let msg = `💰 *Resumo do Mes*\n\n`;
-      msg += `📥 Receitas: R$${totalIncome.toFixed(2).replace('.', ',')}\n`;
-      msg += `📤 Despesas: R$${totalExpense.toFixed(2).replace('.', ',')}\n`;
-      msg += `💵 Saldo: R$${balance.toFixed(2).replace('.', ',')}\n\n`;
+      let msg = `*Resumo do mês*\n\n`;
+      msg += `Receitas: ${brl(totalIncome)}\n`;
+      msg += `Despesas: ${brl(totalExpense)}\n`;
+      msg += `Saldo: ${brl(balance)}\n\n`;
 
       if (hSal > 0) {
-        msg += `👨 *${hName}*\nSalario: R$${hSal.toFixed(2).replace('.', ',')}\nGastos: R$${hExp.toFixed(2).replace('.', ',')}\n\n`;
+        msg += `*${hName}*\nSalário: ${brl(hSal)}\nGastos: ${brl(hExp)}\n\n`;
       }
       if (wSal > 0) {
-        msg += `👩 *${wName}*\nSalario: R$${wSal.toFixed(2).replace('.', ',')}\nGastos: R$${wExp.toFixed(2).replace('.', ',')}\n\n`;
+        msg += `*${wName}*\nSalário: ${brl(wSal)}\nGastos: ${brl(wExp)}\n\n`;
       }
 
       if (byCategory.length > 0) {
-        msg += `📂 *Top Categorias*\n`;
+        msg += `*Onde mais foi dinheiro*\n`;
         for (const cat of byCategory.slice(0, 5)) {
-          msg += `${cat.category}: R$${cat.total.toFixed(2).replace('.', ',')}\n`;
+          msg += `${cat.category}: ${brl(cat.total)}\n`;
         }
       }
 
@@ -100,17 +100,17 @@ export async function handleFinancialCommand(
         if (found) {
           return {
             handled: true,
-            message: `Gasto em *${found.category}*: R$${found.total.toFixed(2).replace('.', ',')}`,
+            message: `Gasto em *${found.category}*: ${brl(found.total)}`,
           };
         }
       }
 
       if (byCategory.length > 0) {
-        let msg = `📂 *Gastos por Categoria*\n\n`;
+        let msg = `*Gastos por categoria*\n\n`;
         const total = byCategory.reduce((s: number, c: any) => s + c.total, 0);
         for (const cat of byCategory) {
           const pct = total > 0 ? ((cat.total / total) * 100).toFixed(0) : '0';
-          msg += `• ${cat.category}: R$${cat.total.toFixed(2).replace('.', ',')} (${pct}%)\n`;
+          msg += `• ${cat.category}: ${brl(cat.total)} (${pct}%)\n`;
         }
         return { handled: true, message: msg };
       }
@@ -127,14 +127,14 @@ export async function handleFinancialCommand(
       const bills = await callApi<any[]>(`/api/bot/dashboard/upcoming-bills${userQS}`, {}, 'GET').catch(() => []);
       
       if (bills.length > 0) {
-        let msg = `📅 *Contas a Vencer*\n\n`;
+        let msg = `*Contas a vencer*\n\n`;
         for (const b of bills.slice(0, 5)) {
           const dueDate = new Date(b.dueDate).toLocaleDateString('pt-BR');
-          const status = b.isPaid ? '✅' : '⬜';
-          msg += `${status} ${b.name}: R$${b.amount.toFixed(2).replace('.', ',')} (vence ${dueDate})\n`;
+          const status = b.isPaid ? 'Paga:' : '•';
+          msg += `${status} ${b.name}: ${brl(b.amount)} (vence ${dueDate})\n`;
         }
         const unpaid = bills.filter((b: any) => !b.isPaid).reduce((s: number, b: any) => s + b.amount, 0);
-        msg += `\nTotal a pagar: R$${unpaid.toFixed(2).replace('.', ',')}`;
+        msg += `\nTotal a pagar: ${brl(unpaid)}`;
         return { handled: true, message: msg };
       }
       return { handled: true, message: 'Nenhuma conta cadastrada.' };
@@ -154,10 +154,10 @@ export async function handleFinancialCommand(
       ]);
 
       const categories = byCategory.slice(0, 5).map((c: any) =>
-        `${c.category}: R$${c.total.toFixed(2)}`
+        `${c.category}: ${brl(c.total)}`
       ).join(', ');
 
-      const context = `DADOS PARA ANALISE:\nSaldo: R$${summary?.balance?.toFixed(2) || '0'}\nTop gastos: ${categories}\nMes que mais gastou: ${yearAnalysis?.worstMonth?.[0] || 'N/A'} (R$${yearAnalysis?.worstMonth?.[1]?.toFixed(2) || '0'})\nMedia mensal: R$${yearAnalysis?.avgPerMonth?.toFixed(2) || '0'}`;
+      const context = `DADOS PARA ANALISE:\nSaldo: ${brl(summary?.balance)}\nTop gastos: ${categories}\nMês que mais gastou: ${yearAnalysis?.worstMonth?.[0] || 'N/A'} (${brl(yearAnalysis?.worstMonth?.[1])})\nMédia por mês: ${brl(yearAnalysis?.avgPerMonth)}`;
 
       const tip = await chatWithGroq(
         'Analise estes dados e de UMA dica pratica e direta de onde economizar (max 200 caracteres)',
@@ -177,16 +177,16 @@ export async function handleFinancialCommand(
       const yearAnalysis = await callApi<any>(`/api/bot/dashboard/year-analysis${userQS}`, {}, 'GET').catch(() => null);
       
       if (yearAnalysis) {
-        let msg = `📊 *Analise do Ano*\n\n`;
-        msg += `🔴 Mes que mais gastou: ${yearAnalysis.worstMonth?.[0] || 'N/A'} (R$${yearAnalysis.worstMonth?.[1]?.toFixed(2).replace('.', ',') || '0'})\n`;
-        msg += `🟢 Mes que menos gastou: ${yearAnalysis.bestMonth?.[0] || 'N/A'} (R$${yearAnalysis.bestMonth?.[1]?.toFixed(2).replace('.', ',') || '0'})\n`;
-        msg += `📂 Categoria top: ${yearAnalysis.topCategory?.[0] || 'N/A'} (R$${yearAnalysis.topCategory?.[1]?.toFixed(2).replace('.', ',') || '0'})\n`;
-        msg += `📊 Media mensal: R$${yearAnalysis.avgPerMonth?.toFixed(2).replace('.', ',') || '0'}`;
+        let msg = `*O ano até aqui*\n\n`;
+        msg += `Mês que mais gastou: ${yearAnalysis.worstMonth?.[0] || 'N/A'} (${brl(yearAnalysis.worstMonth?.[1])})\n`;
+        msg += `Mês que menos gastou: ${yearAnalysis.bestMonth?.[0] || 'N/A'} (${brl(yearAnalysis.bestMonth?.[1])})\n`;
+        msg += `Maior categoria: ${yearAnalysis.topCategory?.[0] || 'N/A'} (${brl(yearAnalysis.topCategory?.[1])})\n`;
+        msg += `Média por mês: ${brl(yearAnalysis.avgPerMonth)}`;
         return { handled: true, message: msg };
       }
-      return { handled: true, message: 'Nenhum dado disponivel.' };
+      return { handled: true, message: 'Ainda não tem dado do ano.' };
     } catch {
-      return { handled: true, message: 'Erro ao consultar analise.' };
+      return { handled: true, message: 'Não deu para consultar o ano agora.' };
     }
   }
 
@@ -197,13 +197,13 @@ export async function handleFinancialCommand(
       
       if (investments && (investments.byType || investments.items)) {
         const byType = investments.byType || {};
-        let msg = `📈 *Investimentos*\n\n`;
-        msg += `🏦 Reserva: R$${(byType.RESERVA || 0).toFixed(2).replace('.', ',')}\n`;
-        msg += `📊 Renda Fixa: R$${(byType.RENDA_FIXA || 0).toFixed(2).replace('.', ',')}\n`;
-        msg += `📉 Renda Variavel: R$${(byType.RENDA_VARIAVEL || 0).toFixed(2).replace('.', ',')}\n`;
+        let msg = `*Investimentos*\n\n`;
+        msg += `Reserva: ${brl((byType.RESERVA || 0))}\n`;
+        msg += `Renda fixa: ${brl((byType.RENDA_FIXA || 0))}\n`;
+        msg += `Renda variável: ${brl((byType.RENDA_VARIAVEL || 0))}\n`;
         
         const total = (byType.RESERVA || 0) + (byType.RENDA_FIXA || 0) + (byType.RENDA_VARIAVEL || 0);
-        msg += `\n💰 Total: R$${total.toFixed(2).replace('.', ',')}`;
+        msg += `\nTotal: ${brl(total)}`;
         return { handled: true, message: msg };
       }
       return { handled: true, message: 'Nenhum investimento registrado.' };
@@ -220,7 +220,7 @@ export async function handleFinancialCommand(
       const goalFilter = lower.replace(/^(meta|progresso|objetivo)\s*/i, '').trim();
       
       if (goals.length > 0) {
-        let msg = `🎯 *Metas Financeiras*\n\n`;
+        let msg = `*Metas*\n\n`;
         const filtered = goalFilter 
           ? goals.filter((g: any) => g.name.toLowerCase().includes(goalFilter.toLowerCase()))
           : goals;
@@ -229,9 +229,7 @@ export async function handleFinancialCommand(
           const saved = g.savedAmount || 0;
           const total = g.totalAmount;
           const pct = total > 0 ? ((saved / total) * 100).toFixed(0) : '0';
-          const bar = '█'.repeat(Math.floor(Number(pct) / 10)) + '░'.repeat(10 - Math.floor(Number(pct) / 10));
-          msg += `• ${g.name}: R$${saved.toFixed(2).replace('.', ',')} / R$${total.toFixed(2).replace('.', ',')}\n`;
-          msg += `  [${bar}] ${pct}%\n\n`;
+          msg += `• ${g.name}: ${brl(saved)} de ${brl(total)} (${pct}%)\n`;
         }
         return { handled: true, message: msg };
       }
@@ -248,7 +246,6 @@ export async function handleFinancialCommand(
       const h = await callApi<any>(`/api/bot/dashboard/financial-health${userQS}`, {}, 'GET').catch(() => null);
       if (!h) return { handled: true, message: 'Erro ao calcular a saúde financeira.' };
 
-      const brl = (v: number) => `R$${v.toFixed(2).replace('.', ',')}`;
       const monthName = (offset: number) => {
         const d = new Date();
         d.setDate(1);
@@ -256,27 +253,26 @@ export async function handleFinancialCommand(
         return d.toLocaleDateString('pt-BR', { month: 'long' }).replace(/^./, (c) => c.toUpperCase());
       };
 
-      let msg = `🩺 *Saúde Financeira do Casal*\n\n`;
-      msg += `📥 *Renda mensal:* ${brl(h.monthlyIncome)}\n`;
-      msg += `📅 *${monthName(0)}:* compromissos ${brl(h.commitments)} → sobra ${brl(h.leftover)} (${h.leftoverPercent}%)\n`;
-      msg += `🔮 *${monthName(1)} (previsão):* compromissos ${brl(h.nextCommitments)} → sobra ${brl(h.nextLeftover)} (${h.nextLeftoverPercent}%)\n\n`;
+      let msg = `*Como estão as contas de vocês*\n\n`;
+      msg += `*Renda mensal:* ${brl(h.monthlyIncome)}\n`;
+      msg += `*${monthName(0)}:* compromissos ${brl(h.commitments)} → sobra ${brl(h.leftover)} (${h.leftoverPercent}%)\n`;
+      msg += `*${monthName(1)} (previsão):* compromissos ${brl(h.nextCommitments)} → sobra ${brl(h.nextLeftover)} (${h.nextLeftoverPercent}%)\n\n`;
 
       const pct = h.nextLeftoverPercent;
-      const emoji = pct >= 30 ? '🟢' : pct >= 10 ? '🟡' : '🔴';
-      msg += `${emoji} ${pct >= 30 ? 'Saudável' : pct >= 10 ? 'Atenção' : 'Risco'}: previsão de sobra ${pct}% da renda no próximo mês.\n\n`;
+      msg += `${pct >= 30 ? 'Saudável' : pct >= 10 ? 'Atenção' : 'Risco'}: previsão de sobra ${pct}% da renda no próximo mês.\n\n`;
 
       if (h.endingSoon.length > 0) {
-        msg += `🎯 *Parcelas que terminam nos próximos 3 meses (${h.endingSoonCount}):*\n`;
+        msg += `*Parcelas que terminam nos próximos 3 meses (${h.endingSoonCount}):*\n`;
         for (const p of h.endingSoon.slice(0, 6)) {
           const name = p.description.length > 28 ? p.description.slice(0, 26) + '…' : p.description;
           const endMonth = new Date(p.endsAt).toLocaleDateString('pt-BR', { month: 'short' });
           msg += `• ${name} — ${p.currentInstallment}/${p.totalInstallments} (acaba ${endMonth}, ${brl(p.monthlyAmount)}/mês)\n`;
         }
-        msg += `\n💰 Liberam ${brl(h.endingSoonMonthly)}/mês até ${monthName(2)}!\n`;
+        msg += `\nLiberam ${brl(h.endingSoonMonthly)}/mês até ${monthName(2)}.\n`;
       }
 
       if (h.openPurchasesCount > 0) {
-        msg += `\n📦 Parcelas abertas no horizonte: ${h.openPurchasesCount} compras (${brl(h.openPurchasesTotal)} a pagar).`;
+        msg += `\nParcelas abertas no horizonte: ${h.openPurchasesCount} compras (${brl(h.openPurchasesTotal)} a pagar).`;
       }
       return { handled: true, message: msg };
     } catch (err) {

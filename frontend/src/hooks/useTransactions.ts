@@ -8,14 +8,14 @@ export interface Transaction {
   amount: number;
   description: string;
   type: 'EXPENSE' | 'INCOME';
-  categoryId?: string;
+  categoryId?: string | null;
   category?: { id: string; name: string };
   categoryName?: string;
   person?: string;
   date: string;
   isShared: boolean;
   source?: string;
-  paymentMethod?: string;
+  paymentMethod?: string | null;
   totalInstallments?: number;
   currentInstallment?: number;
   isFixed?: boolean;
@@ -79,12 +79,15 @@ export function useTransactions(filters: Filters = {}) {
     onPoll: () => refresh(true),
   });
 
+  // Já salvou: se só a lista falhar, não pode parecer que o gasto não entrou.
+  const atualizarLista = (silent = false) => refresh(silent).catch(() => {});
+
   const create = async (txData: Omit<Transaction, 'id' | 'categoryName'>) => {
     await api('/api/transactions', {
       method: 'POST',
       body: JSON.stringify(txData),
     });
-    await refresh();
+    await atualizarLista();
   };
 
   const update = async (id: string, txData: Partial<Transaction>) => {
@@ -92,12 +95,12 @@ export function useTransactions(filters: Filters = {}) {
       method: 'PUT',
       body: JSON.stringify(txData),
     });
-    await refresh();
+    await atualizarLista();
   };
 
   const remove = async (id: string) => {
     await api(`/api/transactions/${id}`, { method: 'DELETE' });
-    await refresh();
+    await atualizarLista();
   };
 
   // Liga/desliga a transação nos totais do dashboard (null = regra automática).
@@ -106,7 +109,7 @@ export function useTransactions(filters: Filters = {}) {
       method: 'POST',
       body: JSON.stringify({ counts }),
     });
-    await refresh(true);
+    await atualizarLista(true);
   };
 
   return { transactions, loading, create, update, remove, refresh, setCounted };

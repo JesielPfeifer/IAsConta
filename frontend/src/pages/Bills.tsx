@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
+import { CalendarioMes } from '../components/Calendario';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { PLUGGY_POLL_MS, usePluggyAutoSync } from '../hooks/usePluggyAutoSync';
 import BillForm from '../components/BillForm';
 import ConfirmModal from '../components/ConfirmModal';
-import { Plus, Check, Trash2, Pencil, X, ChevronDown, Calendar, Clock, CheckCircle2, AlertTriangle, type LucideIcon } from 'lucide-react';
+import { CalendarClock, Check, CircleCheck, Pencil, Trash2, Undo2, X } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useOnboarding } from '../hooks/useOnboarding';
+import { Cell, Empty, Field, Figure, Loading, MonthStepper, PageHead, Sheet, OpcoesQuem, Situacao, nomeDoMes, Quem, plural } from '../components/ui';
 
 interface Bill {
   id: string;
@@ -37,53 +40,6 @@ function formatCurrency(value: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 }
 
-function getPersonLabel(person: string | null): string {
-  if (person === 'HUSBAND') return 'Marido';
-  if (person === 'WIFE') return 'Esposa';
-  if (person === 'COUPLE') return 'Casal';
-  return 'Casal';
-}
-
-function CustomSelect({ value, onChange, options, icon: Icon }: {
-  value: string | number;
-  onChange: (v: string | number) => void;
-  options: { value: string | number; label: string }[];
-  icon?: LucideIcon;
-}) {
-  const [open, setOpen] = useState(false);
-  const current = options.find(o => String(o.value) === String(value));
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 bg-gray-800/50 hover:bg-gray-800 border border-white/5 hover:border-emerald-500/30 rounded-xl px-3 py-2 text-sm text-white transition-all duration-200 min-w-[140px] focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-      >
-        {Icon && <Icon className="w-4 h-4 text-gray-400" />}
-        <span className="flex-1 text-left">{current?.label || 'Selecione'}</span>
-        <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute z-20 mt-1 bg-gray-800 border border-white/10 rounded-xl py-1 shadow-xl shadow-black/20 min-w-full max-h-60 overflow-auto">
-            {options.map(o => (
-              <button
-                key={o.value}
-                type="button"
-                onClick={() => { onChange(o.value); setOpen(false); }}
-                className={`w-full text-left px-3 py-2 text-sm transition-colors duration-150 ${String(o.value) === String(value) ? 'bg-emerald-500/10 text-emerald-400' : 'text-gray-300 hover:bg-gray-700/60'}`}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 interface ForecastCard {
   paymentMethod: string;
   total: number;
@@ -91,35 +47,36 @@ interface ForecastCard {
   month: string;
 }
 
+/** Nome e valor, pra ninguém apagar a linha errada. */
+const descreve = (b?: { name: string; amount: number }) => (b ? `${b.name}, de ${formatCurrency(b.amount)},` : 'A linha');
+
 export default function Bills() {
 
   // ── Onboarding interativo (primeira visita) ──
   const onboarding = useOnboarding('bills', [
-    { target: '.iasconta-total-pendente', title: 'Total Pendente', description: 'Soma das contas em aberto do mês — incluindo as faturas previstas dos cartões enquanto a fatura oficial não é publicada pelo banco.' },
-    { target: '.iasconta-forecast-cards', title: 'Faturas previstas', description: 'Projeção das faturas de cartão do mês. Use “Registrar como conta a pagar” para transformá-la numa conta real com valor editável.' },
-    { target: '.iasconta-paid-toggle', title: 'Marcar como pago', description: 'Clique no check ao lado da conta para marcar como paga (ou reabrir). Ela sai do Total Pendente e entra no Total Pago.' },
-    { target: '.iasconta-bill-amount', title: 'Editar valor', description: 'O valor de cada conta é clicável: ajuste ali mesmo sem abrir formulário — útil para corrigir a fatura quando ela fecha diferente da previsão.' },
+    { target: '.iasconta-total-pendente', title: 'Quanto falta pagar', description: 'É a soma do que ainda não foi pago no mês. A fatura do cartão já entra, mesmo antes de fechar.' },
+    { target: '.iasconta-forecast-cards', title: 'Fatura que ainda não fechou', description: 'É a soma das compras do cartão até agora. “Pôr na lista” cria a conta, e tu pode mudar o valor depois.' },
+    { target: '.iasconta-paid-toggle', title: 'Marcar como paga', description: 'O botão “Paguei” só marca a conta como paga no IAsConta. O pagamento tu faz no banco.' },
+    { target: '.iasconta-bill-amount', title: 'Corrigir o valor', description: 'Clica no valor e digita o certo. Serve pra quando a fatura fecha diferente do previsto.' },
   ]);
   const [bills, setBills] = useState<Bill[]>([]);
   const [forecasts, setForecasts] = useState<ForecastCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [monthFilter, setMonthFilter] = useState(dayjs().month() + 1);
-  const [yearFilter, setYearFilter] = useState(dayjs().year());
+  // O mês mora no endereço: o calendário manda pra cá e o Voltar do navegador funciona.
+  const [endereco, setEndereco] = useSearchParams();
+  const mesPedido = /^\d{4}-(0[1-9]|1[0-2])$/.test(endereco.get('mes') || '') ? dayjs(`${endereco.get('mes')}-01`) : dayjs();
+  const monthFilter = mesPedido.month() + 1;
+  const yearFilter = mesPedido.year();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteTarget, setDeleteTarget] = useState<string | string[] | null>(null);
   const [editingAmount, setEditingAmount] = useState<{ id: string; value: string } | null>(null);
   const [editingBill, setEditingBill] = useState<{ id: string; name: string; amount: string; dueDate: string; person: string } | null>(null);
 
-  const months = [
-    { value: 1, label: 'Janeiro' }, { value: 2, label: 'Fevereiro' }, { value: 3, label: 'Marco' },
-    { value: 4, label: 'Abril' }, { value: 5, label: 'Maio' }, { value: 6, label: 'Junho' },
-    { value: 7, label: 'Julho' }, { value: 8, label: 'Agosto' }, { value: 9, label: 'Setembro' },
-    { value: 10, label: 'Outubro' }, { value: 11, label: 'Novembro' }, { value: 12, label: 'Dezembro' },
-  ];
-
-  const currentYear = dayjs().year();
-  const years = Array.from({ length: 5 }, (_, i) => currentYear + i);
+  useEffect(() => { setSelected(new Set()); }, [monthFilter, yearFilter]);
+  function goToMonth(ym: string) {
+    setEndereco({ mes: ym }, { replace: true });
+  }
 
   async function loadBills(silent = false) {
     if (!silent) setLoading(true);
@@ -242,12 +199,12 @@ export default function Bills() {
     });
   }
 
-  function toggleSelectAll() {
-    if (selected.size === filteredBills.length) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(filteredBills.map(b => b.id)));
-    }
+  /** Marca ou desmarca só as contas daquela lista. */
+  function marcarTodas(linhas: { id: string }[]) {
+    const todas = linhas.every((b) => selected.has(b.id));
+    const nova = new Set(selected);
+    linhas.forEach((b) => (todas ? nova.delete(b.id) : nova.add(b.id)));
+    setSelected(nova);
   }
 
   async function handleAmountSave(billId: string) {
@@ -299,6 +256,9 @@ const filteredBills = bills.filter((b) => {
     return billMonth === monthFilter && billYear === yearFilter;
   });
 
+  // Conta que mudou de mês sai da tela e não pode ser apagada junto com as marcadas.
+  const marcadas = filteredBills.filter((b) => selected.has(b.id)).map((b) => b.id);
+
   const pending = filteredBills.filter((b) => !b.isPaid);
   const paid = filteredBills.filter((b) => b.isPaid);
   const overdue = pending.filter((b) => dayjs(b.dueDate).isBefore(dayjs(), 'day'));
@@ -318,317 +278,238 @@ const filteredBills = bills.filter((b) => {
   const totalPaid = paid.reduce((sum, b) => sum + b.amount, 0);
 
   const deleteMessage = Array.isArray(deleteTarget) && deleteTarget.length > 1
-    ? `Deseja excluir ${deleteTarget.length} contas selecionadas?`
-    : 'Deseja excluir esta conta?';
+    ? `As ${deleteTarget.length} contas marcadas vão ser apagadas. Depois não dá pra voltar atrás.`
+    : `${descreve(bills.find((b) => b.id === String(deleteTarget)))} vai ser apagada. Depois não dá pra voltar atrás.`;
+
+  const tabela = (linhas: typeof filteredBills) => (
+    <table className="ledger">
+      <thead>
+        <tr>
+          <th className="w-7 sm:w-10">
+            <input
+              type="checkbox"
+              aria-label="Marcar todas"
+              checked={linhas.length > 0 && linhas.every((b) => selected.has(b.id))}
+              onChange={() => marcarTodas(linhas)}
+            />
+          </th>
+          <th className="w-1/2 @min-[900px]:w-auto">Conta</th>
+          <th className="hidden @min-[900px]:w-[70px] @min-[650px]:table-cell">Vence</th>
+          <th className="hidden @min-[900px]:w-[108px] @min-[780px]:table-cell">De quem</th>
+          <th className="hidden @min-[900px]:w-[92px] @min-[780px]:table-cell">Parcela</th>
+          <th className="hidden @min-[900px]:w-[150px] @min-[650px]:table-cell">Situação</th>
+          <th className="num @min-[900px]:w-[110px]">Valor</th>
+          <th className="num hidden @min-[900px]:w-[184px] @min-[650px]:table-cell"><span className="sr-only">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {linhas.map((b) => {
+          const isOverdue = !b.isPaid && dayjs(b.dueDate).isBefore(dayjs(), 'day');
+          const isSelected = selected.has(b.id);
+          const isEditing = editingAmount?.id === b.id;
+          const isEditingBill = editingBill?.id === b.id;
+          const status = <Situacao paga={b.isPaid} vence={b.dueDate} />;
+
+          if (isEditingBill) {
+            return (
+              <tr key={b.id}>
+                <td colSpan={8}>
+                  <form
+                    className="flex flex-wrap items-end gap-3 py-2"
+                    onSubmit={(e) => { e.preventDefault(); handleBillSave(b.id); }}
+                    onKeyDown={(e) => { if (e.key === 'Escape') setEditingBill(null); }}
+                  >
+                    <Field label="Conta">
+                      <input type="text" value={editingBill.name} onChange={(e) => setEditingBill({ ...editingBill, name: e.target.value })} autoFocus className="input" />
+                    </Field>
+                    <Field label="Vence">
+                      <input type="date" value={editingBill.dueDate} onChange={(e) => setEditingBill({ ...editingBill, dueDate: e.target.value })} className="input" />
+                    </Field>
+                    <Field label="De quem">
+                      <select value={editingBill.person} onChange={(e) => setEditingBill({ ...editingBill, person: e.target.value })} className="input">
+                        <option value="">Não informado</option>
+                        <OpcoesQuem />
+                      </select>
+                    </Field>
+                    <Field label="Valor (R$)">
+                      <input type="number" step="0.01" min="0.01" value={editingBill.amount} onChange={(e) => setEditingBill({ ...editingBill, amount: e.target.value })} className="input" />
+                    </Field>
+                    <button type="submit" className="btn btn-ink">Salvar</button>
+                    <button type="button" onClick={() => setEditingBill(null)} className="btn">Cancelar</button>
+                  </form>
+                </td>
+              </tr>
+            );
+          }
+
+          return (
+            <tr key={b.id} className={isSelected ? 'bg-mark-soft' : ''}>
+              <td>
+                <input type="checkbox" aria-label={`Marcar ${b.name}`} checked={isSelected} onChange={() => toggleSelect(b.id)} />
+              </td>
+              <td>
+                <span className={`font-semibold ${b.isPaid ? 'text-ink-2' : ''}`}>{b.name}</span>
+                <span className="flex items-center gap-1.5 text-[15px] text-ink-2">
+                  <span className="@min-[780px]:hidden"><Quem p={b.person} size={20} /></span>
+                  <span>
+                    {[b.category?.name, b.isRecurring && 'todo mês'].filter(Boolean).join(', ')}
+                    {b.totalInstallments > 1 && <span className="@min-[780px]:hidden">, {b.currentInstallment} de {b.totalInstallments}</span>}
+                  </span>
+                </span>
+                <span className="mt-1 flex items-center gap-2 whitespace-nowrap text-[15px] text-ink-2 @min-[650px]:hidden">
+                  {b.isPaid && <span>{dayjs(b.dueDate).format('DD/MM')}</span>}
+                  {status}
+                </span>
+                <span className="mt-2 flex items-center gap-4 @min-[650px]:hidden">
+                  {!b.isPaid && <button type="button" aria-label={`Paguei ${b.name}`} onClick={() => togglePaid(b)} className={`btn btn-sm ${isOverdue ? 'btn-ink' : ''}`}>Paguei</button>}
+                  {b.isPaid && <button type="button" onClick={() => togglePaid(b)} className="link py-1 text-[15px]" aria-label={`${b.name} não foi paga`}>Não paguei</button>}
+                  <button type="button" onClick={() => openBillEdit(b)} className="link py-1 text-[15px]" aria-label={`Editar ${b.name}`}>Editar</button>
+                </span>
+              </td>
+              <td className={`hidden @min-[650px]:table-cell ${isOverdue ? 'font-semibold text-due' : 'text-ink-2'}`}>{dayjs(b.dueDate).format('DD/MM')}</td>
+              <td className="hidden @min-[780px]:table-cell text-ink-2"><Quem p={b.person} size={26} nome /></td>
+              <td className="hidden @min-[780px]:table-cell whitespace-nowrap text-ink-2">{b.totalInstallments > 1 ? `${b.currentInstallment} de ${b.totalInstallments}` : ''}</td>
+              <td className="hidden @min-[650px]:table-cell">{status}</td>
+              <td className="num font-medium">
+                {isEditing ? (
+                  <div className="flex items-center justify-end gap-1">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        value={editingAmount.value}
+                        onChange={(e) => setEditingAmount({ id: b.id, value: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleAmountSave(b.id); if (e.key === 'Escape') setEditingAmount(null); }}
+                        autoFocus
+                        aria-label="Novo valor"
+                        className="input !w-28 text-right"
+                      />
+                      <button type="button" onClick={() => handleAmountSave(b.id)} aria-label="Salvar valor" className="icon-btn"><Check className="h-4 w-4" /></button>
+                      <button type="button" onClick={() => setEditingAmount(null)} aria-label="Cancelar" className="icon-btn"><X className="h-4 w-4" /></button>
+                    </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setEditingAmount({ id: b.id, value: String(b.amount) })}
+                    className="hover:underline iasconta-bill-amount"
+                    title="Editar valor"
+                  >
+                    {formatCurrency(b.amount)}
+                  </button>
+                )}
+              </td>
+              <td className="num hidden @min-[650px]:table-cell">
+                <span className="flex items-center justify-end gap-0.5">
+                  {!b.isPaid && (
+                    <button type="button" aria-label={`Paguei ${b.name}`} onClick={() => togglePaid(b)} className={`btn btn-sm mr-1 iasconta-paid-toggle ${isOverdue ? 'btn-ink' : ''}`} title="Marcar como pago">
+                      Paguei
+                    </button>
+                  )}
+                  {b.isPaid && (
+                    <button type="button" onClick={() => togglePaid(b)} className="icon-btn" title="Não paguei ainda" aria-label={`${b.name} não foi paga`}>
+                      <Undo2 className="h-4 w-4" />
+                    </button>
+                  )}
+                  <button type="button" onClick={() => openBillEdit(b)} className="icon-btn " title="Editar conta" aria-label={`Editar ${b.name}`}>
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button type="button" onClick={() => handleDeleteRequest(b.id)} className="icon-btn icon-btn-due " title="Apagar conta" aria-label={`Apagar ${b.name}`}>
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </span>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {onboarding}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Contas a Pagar</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Gerencie suas contas mensais</p>
-        </div>
-        <div className="flex gap-2">
-          {selected.size > 0 && (
-            <button
-              onClick={() => handleDeleteRequest(Array.from(selected))}
-              className="flex items-center gap-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 hover:text-red-300 px-4 py-2 rounded-xl text-sm transition-all duration-200 hover:scale-[1.02]"
-            >
-              <Trash2 className="w-4 h-4" /> Excluir ({selected.size})
-            </button>
-          )}
-          <button
-            onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-medium px-4 py-2 rounded-xl text-sm transition-all duration-200 hover:scale-[1.02] shadow-lg shadow-emerald-500/20"
+      <PageHead title="Contas" beside={<MonthStepper value={forecastKey} onChange={goToMonth} />}>
+        <button type="button" onClick={() => setShowForm(true)} className="btn btn-ink">Nova conta</button>
+      </PageHead>
+
+      <section>
+        <div className="cells grid-cols-2 sm:grid-cols-3">
+          <Cell
+            label="Falta pagar"
+            forte
+            className="iasconta-total-pendente max-sm:col-span-2"
+            hint={totalForecast > 0
+              ? `${formatCurrency(totalPending)} em ${plural(pending.length, 'conta', 'contas')} e ${formatCurrency(totalForecast)} de fatura que ainda não fechou`
+              : plural(pending.length, 'conta', 'contas')}
           >
-            <Plus className="w-4 h-4" /> Nova Conta
-          </button>
+            <Figure value={totalPending + totalForecast} large />
+          </Cell>
+          <Cell cor="entrada" label="Já pago" hint={plural(paid.length, 'conta', 'contas')}>
+            <Figure value={totalPaid} />
+          </Cell>
+          <Cell
+            cor={overdue.length > 0 ? 'atraso' : 'ajuste'}
+            label="Atrasado"
+            hint={overdue.length > 0 ? overdue.map((b) => b.name).join(', ') : 'Nada atrasado'}
+          >
+            <Figure value={overdue.reduce((s, b) => s + b.amount, 0)} />
+          </Cell>
         </div>
-      </div>
+      </section>
 
-      <div className="flex items-center gap-3 flex-wrap">
-        <CustomSelect
-          value={monthFilter}
-          onChange={(v) => setMonthFilter(Number(v))}
-          options={months}
-          icon={Calendar}
-        />
-        <CustomSelect
-          value={yearFilter}
-          onChange={(v) => setYearFilter(Number(v))}
-          options={years.map(y => ({ value: y, label: String(y) }))}
-          icon={Calendar}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="relative bg-gray-900/50 border border-white/5 rounded-2xl p-5 overflow-hidden hover:border-white/10 transition-colors duration-200 iasconta-total-pendente">
-          <div className="absolute inset-0 bg-gradient-to-b from-white/[0.03] to-transparent pointer-events-none" />
-          <div className="relative">
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-sm text-gray-400">Total Pendente</p>
-              <Clock className="w-4 h-4 text-yellow-400/70" />
-            </div>
-            <p className="text-2xl font-bold text-yellow-400">
-              {formatCurrency(totalPending + totalForecast)}
-              {totalForecast > 0 && (
-                <span className="block text-xs font-normal text-amber-400/80 mt-1">
-                  inclui {formatCurrency(totalForecast)} de fatura(s) prevista(s)
-                </span>
-              )}
+      {/* Fatura do cartão que o banco ainda não publicou */}
+      {monthForecasts.map((f) => (
+        <div key={f.paymentMethod + f.month} className="note note-mark flex flex-wrap items-center justify-between gap-x-6 gap-y-3 iasconta-forecast-cards">
+          <div>
+            <p>
+              <strong>Fatura {f.paymentMethod} deve fechar em {formatCurrency(f.total)}</strong>
             </p>
-            <p className="text-xs text-gray-500 mt-1">{pending.length} conta(s){monthForecasts.length > 0 ? ` + ${monthForecasts.length} fatura(s) prevista(s)` : ''}</p>
+            <p className="text-ink-2">
+              {f.count === 1 ? 'É 1 compra' : `São ${f.count} compras`} até agora. O banco ainda não fechou a fatura.
+            </p>
           </div>
+          <button type="button" onClick={() => handleRegisterForecast(f)} className="btn">Pôr na lista</button>
         </div>
-        <div className="relative bg-gray-900/50 border border-white/5 rounded-2xl p-5 overflow-hidden hover:border-white/10 transition-colors duration-200">
-          <div className="absolute inset-0 bg-gradient-to-b from-white/[0.03] to-transparent pointer-events-none" />
-          <div className="relative">
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-sm text-gray-400">Total Pago</p>
-              <CheckCircle2 className="w-4 h-4 text-emerald-400/70" />
-            </div>
-            <p className="text-2xl font-bold text-emerald-400">{formatCurrency(totalPaid)}</p>
-            <p className="text-xs text-gray-500 mt-1">{paid.length} conta(s)</p>
-          </div>
-        </div>
-        <div className="relative bg-gray-900/50 border border-white/5 rounded-2xl p-5 overflow-hidden hover:border-white/10 transition-colors duration-200">
-          <div className="absolute inset-0 bg-gradient-to-b from-white/[0.03] to-transparent pointer-events-none" />
-          <div className="relative">
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-sm text-gray-400">Vencidas</p>
-              <AlertTriangle className="w-4 h-4 text-red-400/70" />
-            </div>
-            <p className="text-2xl font-bold text-red-400">{overdue.length}</p>
-            <p className="text-xs text-gray-500 mt-1">contas atrasadas</p>
-          </div>
-        </div>
-      </div>
+      ))}
 
-      {overdue.length > 0 && (
-        <div className="bg-red-500/5 border border-red-500/20 rounded-2xl p-4 flex items-center gap-3">
-          <AlertTriangle className="w-5 h-5 text-red-400" />
-          <p className="text-red-400 font-medium text-sm">{overdue.length} conta(s) vencida(s)</p>
+      {marcadas.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span>{plural(marcadas.length, 'conta marcada', 'contas marcadas')}</span>
+          <button type="button" onClick={() => handleDeleteRequest(marcadas)} className="btn btn-due btn-sm">Apagar</button>
+          <button type="button" onClick={() => setSelected(new Set())} className="link text-[15px]">Desmarcar</button>
         </div>
       )}
 
-      {/* Faturas previstas do mês filtrado (enquanto a oficial do Pluggy não é publicada) */}
-      {(() => {
-        const mk = `${yearFilter}-${String(monthFilter).padStart(2, '0')}`;
-        const hasOfficial = (pm: string) => bills.some(
-          (b) => billCoversMethod(b, pm) && dayjs(b.dueDate).format('YYYY-MM') === mk
-        );
-        const rows = forecasts.filter((f: ForecastCard) => f.month === mk && !hasOfficial(f.paymentMethod));
-        if (rows.length === 0) return null;
-        return (
-          <div className="mb-4 grid gap-3 md:grid-cols-2">
-            {rows.map((f: ForecastCard) => (
-              <div key={f.paymentMethod + f.month} className="rounded-2xl bg-amber-500/5 border border-amber-500/20 p-4 iasconta-forecast-cards">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-medium text-amber-300 truncate">💳 Fatura prevista — {f.paymentMethod}</p>
-                  <span className="text-base font-semibold text-amber-200 whitespace-nowrap">{formatCurrency(f.total)}</span>
-                </div>
-                <p className="text-xs text-gray-500 mt-1">{f.count} lançamento(s) · fatura oficial ainda não publicada pelo banco</p>
-                <button
-                  onClick={() => handleRegisterForecast(f)}
-                  className="mt-3 w-full flex items-center justify-center gap-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 hover:text-amber-200 px-3 py-2 rounded-xl text-sm transition-all duration-200"
-                >
-                  <Plus className="w-4 h-4" /> Registrar como conta a pagar (valor editável)
-                </button>
-              </div>
-            ))}
+      {loading ? (
+        <Loading />
+      ) : filteredBills.length === 0 ? (
+        <Sheet flush>
+          <Empty>
+            Nenhuma conta em {nomeDoMes(forecastKey)}.{' '}
+            <button type="button" onClick={() => setShowForm(true)} className="link">Anotar a primeira</button>
+          </Empty>
+        </Sheet>
+      ) : (
+        <div className="duplo">
+          <CalendarioMes mes={forecastKey} contas={filteredBills} semLista className="duplo-lado" />
+          <div className="min-w-0 space-y-4">
+            {pending.length > 0 && (
+              <Sheet title="Contas abertas" note={<span className="money">{formatCurrency(totalPending)}</span>} cor="conta" Icon={CalendarClock} flush>{tabela(pending)}</Sheet>
+            )}
+            {paid.length > 0 && (
+              <Sheet title="Já pagas" note={<span className="money">{formatCurrency(totalPaid)}</span>} cor="entrada" Icon={CircleCheck} flush>{tabela(paid)}</Sheet>
+            )}
           </div>
-        );
-      })()}
-
-      <div className="relative bg-gray-900/50 border border-white/5 rounded-2xl overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-white/[0.02] to-transparent pointer-events-none" />
-        <div className="relative">
-          {loading ? (
-            <div className="flex items-center justify-center h-48">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-400" />
-            </div>
-          ) : filteredBills.length === 0 ? (
-            <p className="text-gray-500 text-center py-12">Nenhuma conta cadastrada neste mês</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-gray-400 border-b border-white/5">
-                    <th className="px-4 py-3 w-10">
-                      <input
-                        type="checkbox"
-                        checked={selected.size === filteredBills.length && filteredBills.length > 0}
-                        onChange={toggleSelectAll}
-                        className="w-4 h-4 accent-emerald-500 cursor-pointer"
-                      />
-                    </th>
-                    <th className="px-4 py-3 font-medium">Nome</th>
-                    <th className="px-4 py-3 font-medium">Valor</th>
-                    <th className="px-4 py-3 font-medium">Vencimento</th>
-                    <th className="px-4 py-3 font-medium">Responsavel</th>
-                    <th className="px-4 py-3 font-medium">Parcelas</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium text-right">Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...pending, ...paid].map((b) => {
-                    const isOverdue = !b.isPaid && dayjs(b.dueDate).isBefore(dayjs(), 'day');
-                    const isSelected = selected.has(b.id);
-                    const isEditing = editingAmount?.id === b.id;
-                    const isEditingBill = editingBill?.id === b.id;
-                    return (
-                      <tr key={b.id} className={`border-b border-white/[0.03] transition-colors duration-150 hover:bg-white/[0.02] ${isSelected ? 'bg-emerald-500/[0.07]' : ''}`}>
-                        <td className="px-4 py-3">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleSelect(b.id)}
-                            disabled={isEditingBill}
-                            className="w-4 h-4 accent-emerald-500 cursor-pointer"
-                          />
-                        </td>
-                        <td className="px-4 py-3 text-white">
-                          {isEditingBill ? (
-                            <input
-                              type="text"
-                              value={editingBill.name}
-                              onChange={(e) => setEditingBill({ ...editingBill, name: e.target.value })}
-                              onKeyDown={(e) => { if (e.key === 'Enter') handleBillSave(b.id); if (e.key === 'Escape') setEditingBill(null); }}
-                              autoFocus
-                              className="w-48 bg-gray-800 border border-white/10 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
-                            />
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              <span className={b.isPaid ? 'line-through text-gray-500' : ''}>{b.name}</span>
-                              {b.category && <span className="text-xs px-2 py-0.5 rounded-full bg-white/5 text-gray-400">{b.category.name}</span>}
-                              {b.isRecurring && <span className="text-xs text-gray-500">recorrente</span>}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-white font-medium">
-                          {isEditingBill ? (
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0.01"
-                              value={editingBill.amount}
-                              onChange={(e) => setEditingBill({ ...editingBill, amount: e.target.value })}
-                              onKeyDown={(e) => { if (e.key === 'Enter') handleBillSave(b.id); if (e.key === 'Escape') setEditingBill(null); }}
-                              className="w-28 bg-gray-800 border border-white/10 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
-                            />
-                          ) : isEditing ? (
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0.01"
-                                value={editingAmount.value}
-                                onChange={(e) => setEditingAmount({ id: b.id, value: e.target.value })}
-                                onKeyDown={(e) => { if (e.key === 'Enter') handleAmountSave(b.id); if (e.key === 'Escape') setEditingAmount(null); }}
-                                autoFocus
-                                className="w-28 bg-gray-800 border border-white/10 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
-                              />
-                              <button onClick={() => handleAmountSave(b.id)} className="p-1 text-emerald-400 hover:text-emerald-300 rounded hover:bg-emerald-500/10 transition-colors"><Check className="w-4 h-4" /></button>
-                              <button onClick={() => setEditingAmount(null)} className="p-1 text-gray-400 hover:text-red-400 rounded hover:bg-red-500/10 transition-colors"><X className="w-4 h-4" /></button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => setEditingAmount({ id: b.id, value: String(b.amount) })}
-                              className="hover:text-emerald-400 transition-colors group iasconta-bill-amount"
-                              title="Editar valor"
-                            >
-                              {formatCurrency(b.amount)}
-                              <Pencil className="w-3 h-3 inline ml-2 opacity-0 group-hover:opacity-50 transition-opacity" />
-                            </button>
-                          )}
-                        </td>
-                        <td className={`px-4 py-3 ${isOverdue ? 'text-red-400' : 'text-gray-400'}`}>
-                          {isEditingBill ? (
-                            <input
-                              type="date"
-                              value={editingBill.dueDate}
-                              onChange={(e) => setEditingBill({ ...editingBill, dueDate: e.target.value })}
-                              className="bg-gray-800 border border-white/10 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
-                            />
-                          ) : (
-                            dayjs(b.dueDate).format('DD/MM/YYYY')
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-gray-400">
-                          {isEditingBill ? (
-                            <select
-                              value={editingBill.person}
-                              onChange={(e) => setEditingBill({ ...editingBill, person: e.target.value })}
-                              className="bg-gray-800 border border-white/10 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
-                            >
-                              <option value="">—</option>
-                              <option value="HUSBAND">Marido</option>
-                              <option value="WIFE">Esposa</option>
-                              <option value="COUPLE">Casal</option>
-                            </select>
-                          ) : (
-                            getPersonLabel(b.person)
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-gray-400">
-                          {b.totalInstallments > 1 ? `${b.currentInstallment}/${b.totalInstallments}` : '-'}
-                        </td>
-                        <td className="px-4 py-3">
-                          {b.isPaid ? (
-                            <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-[0_0_8px_-2px_rgba(16,185,129,0.3)]">Pago</span>
-                          ) : isOverdue ? (
-                            <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-500/10 text-red-400 border border-red-500/20 shadow-[0_0_8px_-2px_rgba(239,68,68,0.3)]">Vencido</span>
-                          ) : (
-                            <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-500/10 text-yellow-400 border border-yellow-500/20 shadow-[0_0_8px_-2px_rgba(234,179,8,0.3)]">Pendente</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            {isEditingBill ? (
-                              <>
-                                <button onClick={() => handleBillSave(b.id)} className="p-1.5 hover:bg-emerald-500/10 rounded-lg text-emerald-400 transition-colors" title="Salvar edição">
-                                  <Check className="w-4 h-4" />
-                                </button>
-                                <button onClick={() => setEditingBill(null)} className="p-1.5 hover:bg-red-500/10 rounded-lg text-gray-400 hover:text-red-400 transition-colors" title="Cancelar">
-                                  <X className="w-4 h-4" />
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                {!b.isPaid && (
-                                  <button onClick={() => togglePaid(b)} className="p-1.5 hover:bg-emerald-500/10 rounded-lg text-gray-400 hover:text-emerald-400 transition-colors iasconta-paid-toggle" title="Marcar como pago">
-                                    <Check className="w-4 h-4" />
-                                  </button>
-                                )}
-                                <button onClick={() => openBillEdit(b)} className="p-1.5 hover:bg-emerald-500/10 rounded-lg text-gray-400 hover:text-emerald-400 transition-colors" title="Editar conta" aria-label="Editar conta">
-                                  <Pencil className="w-4 h-4" />
-                                </button>
-                                <button onClick={() => handleDeleteRequest(b.id)} className="p-1.5 hover:bg-red-500/10 rounded-lg text-gray-400 hover:text-red-400 transition-colors">
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
-      </div>
+      )}
 
       {showForm && <BillForm onSave={handleSave} onClose={() => setShowForm(false)} />}
 
       {deleteTarget && (
         <ConfirmModal
-          title="Excluir conta(s)"
+          title={Array.isArray(deleteTarget) && deleteTarget.length > 1 ? 'Apagar contas' : 'Apagar conta'}
           message={deleteMessage}
-          confirmLabel="Excluir"
+          confirmLabel="Apagar"
           onConfirm={confirmDelete}
           onCancel={() => setDeleteTarget(null)}
         />

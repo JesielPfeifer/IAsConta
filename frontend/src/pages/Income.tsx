@@ -3,9 +3,10 @@ import { api } from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import BillForm from '../components/BillForm';
 import ConfirmModal from '../components/ConfirmModal';
-import { Plus, Check, Trash2, Pencil, X, ChevronDown, Calendar, Clock, CheckCircle2, AlertTriangle, type LucideIcon } from 'lucide-react';
+import { Check, CircleCheck, HandCoins, Trash2, Undo2, X } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useOnboarding } from '../hooks/useOnboarding';
+import { Cell, Empty, Figure, Loading, MonthStepper, PageHead, Sheet, nomeDoMes, Quem, plural } from '../components/ui';
 
 interface IncomeEntry {
   id: string;
@@ -26,59 +27,15 @@ function formatCurrency(value: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 }
 
-function getPersonLabel(person: string | null): string {
-  if (person === 'HUSBAND') return 'Marido';
-  if (person === 'WIFE') return 'Esposa';
-  if (person === 'COUPLE') return 'Casal';
-  return 'Casal';
-}
-
-function CustomSelect({ value, onChange, options, icon: Icon }: {
-  value: string | number;
-  onChange: (v: string | number) => void;
-  options: { value: string | number; label: string }[];
-  icon?: LucideIcon;
-}) {
-  const [open, setOpen] = useState(false);
-  const current = options.find(o => String(o.value) === String(value));
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 bg-gray-800/50 hover:bg-gray-800 border border-white/5 hover:border-emerald-500/30 rounded-xl px-3 py-2 text-sm text-white transition-all duration-200 min-w-[140px] focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-      >
-        {Icon && <Icon className="w-4 h-4 text-gray-400" />}
-        <span className="flex-1 text-left">{current?.label || 'Selecione'}</span>
-        <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute z-20 mt-1 bg-gray-800 border border-white/10 rounded-xl py-1 shadow-xl shadow-black/20 min-w-full max-h-60 overflow-auto">
-            {options.map(o => (
-              <button
-                key={o.value}
-                type="button"
-                onClick={() => { onChange(o.value); setOpen(false); }}
-                className={`w-full text-left px-3 py-2 text-sm transition-colors duration-150 ${String(o.value) === String(value) ? 'bg-emerald-500/10 text-emerald-400' : 'text-gray-300 hover:bg-gray-700/60'}`}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
+/** Nome e valor, pra ninguém apagar a linha errada. */
+const descreve = (b?: { name: string; amount: number }) => (b ? `${b.name}, de ${formatCurrency(b.amount)},` : 'A linha');
 
 export default function Income() {
 
   // ── Onboarding interativo (primeira visita) ──
-  useOnboarding('income', [
-    { target: '.iasconta-income-new', title: 'Cadastro manual', description: 'Use “Nova Receita” para registrar valores a receber: aluguel, venda, pagamento de amigo — com vencimento e pessoa responsável.' },
-    { target: '.iasconta-received-toggle', title: 'Marcar como recebido', description: 'Quando o dinheiro cair na conta, clique no check ($): a entrada fica marcada como Recebida e sai dos pendentes do mês.' },
+  const onboarding = useOnboarding('income', [
+    { target: '.iasconta-income-new', title: 'Cadastrar o que vai entrar', description: 'Aluguel, venda, amigo que ficou de pagar. Põe a data e de quem é.' },
+    { target: '.iasconta-received-toggle', title: 'Caiu na conta?', description: 'Clica em “Recebi” e a entrada sai do que falta receber.' },
   ]);
   const [entries, setEntries] = useState<IncomeEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -89,15 +46,14 @@ export default function Income() {
   const [deleteTarget, setDeleteTarget] = useState<string | string[] | null>(null);
   const [editingAmount, setEditingAmount] = useState<{ id: string; value: string } | null>(null);
 
-  const months = [
-    { value: 1, label: 'Janeiro' }, { value: 2, label: 'Fevereiro' }, { value: 3, label: 'Março' },
-    { value: 4, label: 'Abril' }, { value: 5, label: 'Maio' }, { value: 6, label: 'Junho' },
-    { value: 7, label: 'Julho' }, { value: 8, label: 'Agosto' }, { value: 9, label: 'Setembro' },
-    { value: 10, label: 'Outubro' }, { value: 11, label: 'Novembro' }, { value: 12, label: 'Dezembro' },
-  ];
+  const monthKey = `${yearFilter}-${String(monthFilter).padStart(2, '0')}`;
 
-  const currentYear = dayjs().year();
-  const years = Array.from({ length: 5 }, (_, i) => currentYear + i);
+  function goToMonth(ym: string) {
+    const [y, m] = ym.split('-').map(Number);
+    setYearFilter(y);
+    setMonthFilter(m);
+    setSelected(new Set());
+  }
 
   async function loadEntries() {
     setLoading(true);
@@ -159,12 +115,12 @@ export default function Income() {
     });
   }
 
-  function toggleSelectAll() {
-    if (selected.size === filteredEntries.length) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(filteredEntries.map(b => b.id)));
-    }
+  /** Marca ou desmarca só as entradas daquela lista. */
+  function marcarTodas(linhas: { id: string }[]) {
+    const todas = linhas.every((b) => selected.has(b.id));
+    const nova = new Set(selected);
+    linhas.forEach((b) => (todas ? nova.delete(b.id) : nova.add(b.id)));
+    setSelected(nova);
   }
 
   async function handleAmountSave(id: string) {
@@ -188,6 +144,8 @@ export default function Income() {
     return eMonth === monthFilter && eYear === yearFilter;
   });
 
+  // Entrada que saiu da tela não pode ser apagada junto com as marcadas.
+  const marcadas = filteredEntries.filter((b) => selected.has(b.id)).map((b) => b.id);
   const pending = filteredEntries.filter((b) => !b.isReceived);
   const received = filteredEntries.filter((b) => b.isReceived);
 
@@ -195,194 +153,153 @@ export default function Income() {
   const totalReceived = received.reduce((sum, b) => sum + b.amount, 0);
 
   const deleteMessage = Array.isArray(deleteTarget) && deleteTarget.length > 1
-    ? `Deseja excluir ${deleteTarget.length} receitas selecionadas?`
-    : 'Deseja excluir esta receita?';
+    ? `As ${deleteTarget.length} entradas marcadas vão ser apagadas. Depois não dá pra voltar atrás.`
+    : `${descreve(entries.find((b) => b.id === String(deleteTarget)))} vai ser apagada. Depois não dá pra voltar atrás.`;
+
+  const temParcela = filteredEntries.some((b) => b.totalInstallments > 1);
+  const tabela = (linhas: typeof filteredEntries) => (
+    <table className="ledger">
+      <thead>
+        <tr>
+          <th className="w-7 sm:w-10">
+            <input
+              type="checkbox"
+              aria-label="Marcar todas"
+              checked={linhas.length > 0 && linhas.every((b) => selected.has(b.id))}
+              onChange={() => marcarTodas(linhas)}
+            />
+          </th>
+          <th className="w-1/2 @min-[760px]:w-auto">De onde vem</th>
+          <th className="hidden @min-[760px]:w-[84px] @min-[540px]:table-cell">Quando</th>
+          <th className="hidden @min-[760px]:w-[120px] @min-[640px]:table-cell">De quem</th>
+          {temParcela && <th className="hidden @min-[780px]:table-cell">Parcela</th>}
+          <th className="num @min-[760px]:w-[116px]">Valor</th>
+          <th className="num hidden @min-[760px]:w-[148px] @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {linhas.map((b) => {
+          const isSelected = selected.has(b.id);
+          const isEditing = editingAmount?.id === b.id;
+          return (
+            <tr key={b.id} className={isSelected ? 'bg-mark-soft' : ''}>
+              <td>
+                <input type="checkbox" aria-label={`Marcar ${b.name}`} checked={isSelected} onChange={() => toggleSelect(b.id)} />
+              </td>
+              <td>
+                <span className={`font-medium ${b.isReceived ? 'text-ink-2' : ''}`}>{b.name}</span>
+                <span className="block text-[15px] text-ink-2">
+                  {[b.category?.name, b.isRecurring && 'todo mês'].filter(Boolean).join(', ')}
+                </span>
+                <span className="mt-1 flex items-center gap-2 whitespace-nowrap text-[15px] text-ink-2 @min-[640px]:hidden">
+                  <Quem p={b.person} size={20} /> <span className="@min-[540px]:hidden">{dayjs(b.dueDate).format('DD/MM')}</span>
+                </span>
+                {!b.isReceived && (
+                  <button type="button" aria-label={`Recebi ${b.name}`} onClick={() => toggleReceived(b)} className="btn btn-sm mt-2 @min-[540px]:!hidden">Recebi</button>
+                )}
+                {b.isReceived && (
+                  <button type="button" onClick={() => toggleReceived(b)} className="link py-1 text-[15px] @min-[540px]:hidden" aria-label={`${b.name} não caiu`}>Não caiu ainda</button>
+                )}
+              </td>
+              <td className="hidden @min-[540px]:table-cell text-ink-2">{dayjs(b.dueDate).format('DD/MM')}</td>
+              <td className="hidden @min-[640px]:table-cell text-ink-2"><Quem p={b.person} size={26} nome /></td>
+              {temParcela && <td className="hidden @min-[780px]:table-cell whitespace-nowrap text-ink-2">{b.totalInstallments > 1 ? `${b.currentInstallment} de ${b.totalInstallments}` : ''}</td>}
+              <td className="num font-medium">
+                {isEditing ? (
+                  <div className="flex items-center justify-end gap-1">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        value={editingAmount.value}
+                        onChange={(e) => setEditingAmount({ id: b.id, value: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleAmountSave(b.id); if (e.key === 'Escape') setEditingAmount(null); }}
+                        autoFocus
+                        aria-label="Novo valor"
+                        className="input !w-28 text-right"
+                      />
+                      <button type="button" onClick={() => handleAmountSave(b.id)} aria-label="Salvar valor" className="icon-btn"><Check className="h-4 w-4" /></button>
+                      <button type="button" onClick={() => setEditingAmount(null)} aria-label="Cancelar" className="icon-btn"><X className="h-4 w-4" /></button>
+                    </div>
+                ) : (
+                  <button type="button" onClick={() => setEditingAmount({ id: b.id, value: String(b.amount) })} className="hover:underline" title="Editar valor">
+                    {formatCurrency(b.amount)}
+                  </button>
+                )}
+              </td>
+              <td className="num hidden @min-[540px]:table-cell">
+                <span className="flex items-center justify-end gap-0.5">
+                  {!b.isReceived && (
+                    <button type="button" aria-label={`Recebi ${b.name}`} onClick={() => toggleReceived(b)} className="btn btn-sm mr-1 iasconta-received-toggle" title="Marcar como recebido">
+                      Recebi
+                    </button>
+                  )}
+                  {b.isReceived && (
+                    <button type="button" onClick={() => toggleReceived(b)} className="icon-btn" title="Não caiu ainda" aria-label={`${b.name} não caiu`}>
+                      <Undo2 className="h-4 w-4" />
+                    </button>
+                  )}
+                  <button type="button" onClick={() => handleDeleteRequest(b.id)} className="icon-btn icon-btn-due " title="Apagar" aria-label={`Apagar ${b.name}`}>
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </span>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Contas a Receber</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Mapeie suas entradas: salário, freelance, bônus, reembolsos</p>
-        </div>
-        <div className="flex gap-2">
-          {selected.size > 0 && (
-            <button
-              onClick={() => handleDeleteRequest(Array.from(selected))}
-              className="flex items-center gap-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 hover:text-red-300 px-4 py-2 rounded-xl text-sm transition-all duration-200 hover:scale-[1.02]"
-            >
-              <Trash2 className="w-4 h-4" /> Excluir ({selected.size})
-            </button>
-          )}
-          <button
-            onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-medium px-4 py-2 rounded-xl text-sm transition-all duration-200 hover:scale-[1.02] shadow-lg shadow-emerald-500/20 iasconta-income-new"
-          >
-            <Plus className="w-4 h-4" /> Nova Receita
-          </button>
-        </div>
-      </div>
+    <div className="space-y-4">
+      {onboarding}
+      <PageHead title="Contas a receber" beside={<MonthStepper value={monthKey} onChange={goToMonth} />}>
+        <button type="button" onClick={() => setShowForm(true)} className="btn btn-ink iasconta-income-new">Anotar entrada</button>
+      </PageHead>
 
-      <div className="flex items-center gap-3 flex-wrap">
-        <CustomSelect
-          value={monthFilter}
-          onChange={(v) => setMonthFilter(Number(v))}
-          options={months}
-          icon={Calendar}
-        />
-        <CustomSelect
-          value={yearFilter}
-          onChange={(v) => setYearFilter(Number(v))}
-          options={years.map(y => ({ value: y, label: String(y) }))}
-          icon={Calendar}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="relative bg-gray-900/50 border border-white/5 rounded-2xl p-5 overflow-hidden hover:border-white/10 transition-colors duration-200">
-          <div className="absolute inset-0 bg-gradient-to-b from-white/[0.03] to-transparent pointer-events-none" />
-          <div className="relative">
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-sm text-gray-400">Total a Receber</p>
-              <Clock className="w-4 h-4 text-yellow-400/70" />
-            </div>
-            <p className="text-2xl font-bold text-yellow-400">{formatCurrency(totalPending)}</p>
-            <p className="text-xs text-gray-500 mt-1">{pending.length} receita(s) prevista(s)</p>
-          </div>
+      <section>
+        <div className="cells grid-cols-2">
+          <Cell forte label="Falta receber" hint={plural(pending.length, 'ainda não caiu', 'ainda não caíram')}>
+            <Figure value={totalPending} large />
+          </Cell>
+          <Cell label="Já caiu na conta" hint={plural(received.length, 'já veio', 'já vieram')}>
+            <Figure value={totalReceived} />
+          </Cell>
         </div>
-        <div className="relative bg-gray-900/50 border border-white/5 rounded-2xl p-5 overflow-hidden hover:border-white/10 transition-colors duration-200">
-          <div className="absolute inset-0 bg-gradient-to-b from-white/[0.03] to-transparent pointer-events-none" />
-          <div className="relative">
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-sm text-gray-400">Total Recebido</p>
-              <CheckCircle2 className="w-4 h-4 text-emerald-400/70" />
-            </div>
-            <p className="text-2xl font-bold text-emerald-400">{formatCurrency(totalReceived)}</p>
-            <p className="text-xs text-gray-500 mt-1">{received.length} receita(s)</p>
-          </div>
-        </div>
-      </div>
+      </section>
 
-      <div className="relative bg-gray-900/50 border border-white/5 rounded-2xl overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-white/[0.02] to-transparent pointer-events-none" />
-        <div className="relative">
-          {loading ? (
-            <div className="flex items-center justify-center h-48">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-400" />
-            </div>
-          ) : filteredEntries.length === 0 ? (
-            <p className="text-gray-500 text-center py-12">Nenhuma receita cadastrada neste mês</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-gray-400 border-b border-white/5">
-                    <th className="px-4 py-3 w-10">
-                      <input
-                        type="checkbox"
-                        checked={selected.size === filteredEntries.length && filteredEntries.length > 0}
-                        onChange={toggleSelectAll}
-                        className="w-4 h-4 accent-emerald-500 cursor-pointer"
-                      />
-                    </th>
-                    <th className="px-4 py-3 font-medium">Nome</th>
-                    <th className="px-4 py-3 font-medium">Valor</th>
-                    <th className="px-4 py-3 font-medium">Data</th>
-                    <th className="px-4 py-3 font-medium">Responsável</th>
-                    <th className="px-4 py-3 font-medium">Parcelas</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium text-right">Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...pending, ...received].map((b) => {
-                    const isSelected = selected.has(b.id);
-                    const isEditing = editingAmount?.id === b.id;
-                    return (
-                      <tr key={b.id} className={`border-b border-white/[0.03] transition-colors duration-150 hover:bg-white/[0.02] ${isSelected ? 'bg-emerald-500/[0.07]' : ''}`}>
-                        <td className="px-4 py-3">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleSelect(b.id)}
-                            className="w-4 h-4 accent-emerald-500 cursor-pointer"
-                          />
-                        </td>
-                        <td className="px-4 py-3 text-white">
-                          <div className="flex items-center gap-2">
-                            <span className={b.isReceived ? 'line-through text-gray-500' : ''}>{b.name}</span>
-                            {b.category && <span className="text-xs px-2 py-0.5 rounded-full bg-white/5 text-gray-400">{b.category.name}</span>}
-                            {b.isRecurring && <span className="text-xs text-gray-500">recorrente</span>}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-white font-medium">
-                          {isEditing ? (
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0.01"
-                                value={editingAmount.value}
-                                onChange={(e) => setEditingAmount({ id: b.id, value: e.target.value })}
-                                onKeyDown={(e) => { if (e.key === 'Enter') handleAmountSave(b.id); if (e.key === 'Escape') setEditingAmount(null); }}
-                                autoFocus
-                                className="w-28 bg-gray-800 border border-white/10 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
-                              />
-                              <button onClick={() => handleAmountSave(b.id)} className="p-1 text-emerald-400 hover:text-emerald-300 rounded hover:bg-emerald-500/10 transition-colors"><Check className="w-4 h-4" /></button>
-                              <button onClick={() => setEditingAmount(null)} className="p-1 text-gray-400 hover:text-red-400 rounded hover:bg-red-500/10 transition-colors"><X className="w-4 h-4" /></button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => setEditingAmount({ id: b.id, value: String(b.amount) })}
-                              className="hover:text-emerald-400 transition-colors group"
-                              title="Editar valor"
-                            >
-                              {formatCurrency(b.amount)}
-                              <Pencil className="w-3 h-3 inline ml-2 opacity-0 group-hover:opacity-50 transition-opacity" />
-                            </button>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-gray-400">{dayjs(b.dueDate).format('DD/MM/YYYY')}</td>
-                        <td className="px-4 py-3 text-gray-400">{getPersonLabel(b.person)}</td>
-                        <td className="px-4 py-3 text-gray-400">
-                          {b.totalInstallments > 1 ? `${b.currentInstallment}/${b.totalInstallments}` : '-'}
-                        </td>
-                        <td className="px-4 py-3">
-                          {b.isReceived ? (
-                            <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-[0_0_8px_-2px_rgba(16,185,129,0.3)]">Recebido</span>
-                          ) : (
-                            <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-500/10 text-yellow-400 border border-yellow-500/20 shadow-[0_0_8px_-2px_rgba(234,179,8,0.3)]">Previsto</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            {!b.isReceived && (
-                              <button onClick={() => toggleReceived(b)} className="p-1.5 hover:bg-emerald-500/10 rounded-lg text-gray-400 hover:text-emerald-400 transition-colors iasconta-received-toggle" title="Marcar como recebido">
-                                <Check className="w-4 h-4" />
-                              </button>
-                            )}
-                            <button onClick={() => handleDeleteRequest(b.id)} className="p-1.5 hover:bg-red-500/10 rounded-lg text-gray-400 hover:text-red-400 transition-colors">
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+      {marcadas.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span>{plural(marcadas.length, 'entrada marcada', 'entradas marcadas')}</span>
+          <button type="button" onClick={() => handleDeleteRequest(marcadas)} className="btn btn-due btn-sm">Apagar</button>
+          <button type="button" onClick={() => setSelected(new Set())} className="link text-[15px]">Desmarcar</button>
         </div>
-      </div>
+      )}
 
-      {showForm && <BillForm onSave={handleSave} onClose={() => setShowForm(false)} />}
+      {loading ? (
+        <Loading />
+      ) : filteredEntries.length === 0 ? (
+        <Sheet flush>
+          <Empty>
+            Nada a receber em {nomeDoMes(monthKey)}.{' '}
+            <button type="button" onClick={() => setShowForm(true)} className="link">Anotar uma entrada</button>
+          </Empty>
+        </Sheet>
+      ) : (
+        <div className="lado-a-lado">
+          {pending.length > 0 && <Sheet title="Ainda não caiu" Icon={HandCoins} flush>{tabela(pending)}</Sheet>}
+          {received.length > 0 && <Sheet title="Já caiu na conta" Icon={CircleCheck} flush>{tabela(received)}</Sheet>}
+        </div>
+      )}
+
+      {showForm && <BillForm cor="entrada" title="Anotar entrada" quem="Quem recebe" onSave={handleSave} onClose={() => setShowForm(false)} />}
 
       {deleteTarget && (
         <ConfirmModal
-          title="Excluir receita(s)"
+          title={Array.isArray(deleteTarget) && deleteTarget.length > 1 ? 'Apagar entradas' : 'Apagar entrada'}
           message={deleteMessage}
-          confirmLabel="Excluir"
+          confirmLabel="Apagar"
           onConfirm={confirmDelete}
           onCancel={() => setDeleteTarget(null)}
         />

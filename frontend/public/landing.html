@@ -2,233 +2,206 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IAsConta — e as conta? 🤖💸</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 512 512%27%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%270%27 y1=%270%27 x2=%271%27 y2=%271%27%3E%3Cstop offset=%270%27 stop-color=%27%2334d399%27/%3E%3Cstop offset=%271%27 stop-color=%27%23059669%27/%3E%3C/linearGradient%3E%3ClinearGradient id=%27bg%27 x1=%270%27 y1=%270%27 x2=%270%27 y2=%271%27%3E%3Cstop offset=%270%27 stop-color=%27%230b1220%27/%3E%3Cstop offset=%271%27 stop-color=%27%23060a14%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%27512%27 height=%27512%27 rx=%27112%27 fill=%27url(%23bg)%27/%3E%3Ccircle cx=%27188%27 cy=%27256%27 r=%27128%27 fill=%27%230d1a2b%27 stroke=%27%2334d399%27 stroke-width=%2720%27/%3E%3Ccircle cx=%27324%27 cy=%27256%27 r=%27136%27 fill=%27url(%23g)%27/%3E%3Ccircle cx=%27324%27 cy=%27256%27 r=%27136%27 fill=%27none%27 stroke=%27%23065f46%27 stroke-width=%276%27 opacity=%270.6%27/%3E%3Cline x1=%27324%27 y1=%27140%27 x2=%27324%27 y2=%27168%27 stroke=%27%23065f46%27 stroke-width=%2714%27 stroke-linecap=%27round%27/%3E%3Ccircle cx=%27324%27 cy=%27128%27 r=%2716%27 fill=%27%23065f46%27/%3E%3Ccircle cx=%27324%27 cy=%27128%27 r=%277%27 fill=%27%23a7f3d0%27/%3E%3Ccircle cx=%27282%27 cy=%27238%27 r=%2726%27 fill=%27%23064e3b%27/%3E%3Ccircle cx=%27366%27 cy=%27238%27 r=%2726%27 fill=%27%23064e3b%27/%3E%3Ccircle cx=%27288%27 cy=%27230%27 r=%279%27 fill=%27%23d1fae5%27/%3E%3Ccircle cx=%27372%27 cy=%27230%27 r=%279%27 fill=%27%23d1fae5%27/%3E%3Cpath d=%27M 270 296 Q 324 336 378 296%27 stroke=%27%23064e3b%27 stroke-width=%2716%27 stroke-linecap=%27round%27 fill=%27none%27/%3E%3Ctext x=%27188%27 y=%27278%27 font-size=%2772%27 text-anchor=%27middle%27 fill=%27%2334d399%27 font-family=%27sans-serif%27 font-weight=%27bold%27 opacity=%270.85%27%3E%24%3C/text%3E%3C/svg%3E" />
-<meta name="description" content="IAsConta: gestão financeira do casal com Open Finance — faturas por ciclo real, contas a pagar projetadas, metas e sincronização automática." />
-<meta name="theme-color" content="#00C853" />
-<meta property="og:title" content="IAsConta — e as conta? 🤖💸" />
-<meta property="og:description" content="Gestão financeira do casal com Open Finance: faturas por ciclo real, contas a pagar projetadas, metas e sync automático pelo WhatsApp ou painel web." />
-<meta property="og:type" content="website" />
-<meta name="robots" content="index, follow" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>IAsConta: e as conta?</title>
+<link rel="icon" type="image/svg+xml" href="/icones/icone.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/icones/icone-192.png">
+<link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IAsConta">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="Gastos, contas a pagar, salários e metas do casal, em forma de conversa. Importa do banco pelo Open Finance e aceita lançamento pelo WhatsApp.">
+<meta name="theme-color" content="#ffb59d">
+<meta property="og:title" content="IAsConta: e as conta?">
+<meta property="og:description" content="Falar de dinheiro sem ter que marcar conversa.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://iasconta.jesielpfeifer.com/icones/icone-512.png">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap">
 <style>
-:root {
-  --green: #00C853;
-  --green-dark: #009624;
-  --bg: #0a0a0a;
-  --card: #111;
-  --text: #e0e0e0;
-  --muted: #888;
+:root{--ink:#20242a;--ink2:#565c65;--line:#e6deda;--desk:#f2edea;--ela:#ffb59d;--mark:#ffc7b3;--soft:#fff0ea;--coral:#ff8a65;--warn:#8a2b0d;--due:#c3203a}
+*{box-sizing:border-box;margin:0;min-width:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{background:var(--desk);color:var(--ink);font:18px/1.5 Gabarito,'Avenir Next','Segoe UI',system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:8px}
+.w{max-width:1300px;margin:auto;padding:0 clamp(24px,5vw,72px)}
+h1,h2,h3{font-weight:700;letter-spacing:-.018em;text-wrap:balance}
+h1{font-size:clamp(42px,5.2vw,72px);line-height:1.08}
+h2{font-size:clamp(32px,3.6vw,48px);line-height:1.12}
+h3{font-size:24px;line-height:1.25}
+.sub{color:var(--ink2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:60px;padding:0 28px;border-radius:99px;background:var(--ink);color:#fff;font-weight:650;font-size:19px}
+.btn:hover{background:#383e47}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+nav.w{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-top:16px;padding-bottom:16px}
+nav b{display:flex;align-items:center;gap:11px;font-size:27px;letter-spacing:-.015em}
+nav b img{width:50px;height:50px;border-radius:14px}
+nav span{display:flex;align-items:center;gap:clamp(18px,3vw,40px)}
+nav a{white-space:nowrap}
+nav span a:last-child{font-weight:650}
+
+.topo{position:relative;margin:0 clamp(10px,1.7vw,24px);border-radius:clamp(30px,3.4vw,48px);background:var(--ela)}
+.topo .w{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:40px;align-items:center}
+.topo .lead{margin:28px 0 36px;max-width:27ch;font-size:23px;line-height:1.4}
+.dupla{display:block;width:clamp(150px,15vw,210px);height:auto;margin-bottom:22px}
+
+.fone{margin:64px 0 -118px;border:9px solid #17191c;border-radius:58px;background:var(--soft);box-shadow:0 46px 90px -26px rgb(32 36 42/.38);font-size:16px;overflow:hidden}
+.fone header{padding:34px 20px 10px;background:var(--ela);text-align:center;font-size:20px;font-weight:700;line-height:1.3;position:relative}
+.fone header::before{content:'';position:absolute;top:10px;left:50%;width:104px;height:26px;margin-left:-52px;border-radius:20px;background:#17191c}
+.fone header small{display:block;padding-top:0;font-size:15.5px;font-weight:500;color:var(--ink)}
+.fone header div{padding-top:14px}
+.saldo{display:flex;align-items:flex-end;justify-content:space-between;padding:9px 20px 11px;background:var(--ink);color:#fff;line-height:1.25}
+.saldo small{display:block;font-size:13px;color:#d5d7db}
+.saldo b{font-size:23px}.saldo b+b,.saldo div+div b{font-size:16px}
+.saldo div+div{text-align:right}
+.sem{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:12px 14px 0;padding:10px;border-radius:18px;background:#fff;text-align:center;font-size:13px;line-height:1.3}
+.sem span{display:block;padding:4px 0 6px;border-radius:9px;background:#faf6f3}
+.sem b{display:block;font-size:16px}
+.sem i{display:block;width:7px;height:7px;margin:2px auto 0;border-radius:9px}
+.sem .h{background:#fbdf9c}
+.falas{display:grid;gap:10px;padding:14px 14px 18px}
+.f{display:flex;align-items:flex-end;gap:9px}
+.f>i{flex:none;width:30px;height:30px;border-radius:50%;background:var(--ela);font:650 14px/30px Gabarito,sans-serif;text-align:center}
+.f p{flex:1;max-width:300px;padding:14px 18px 15px;border-radius:22px 22px 22px 6px;background:var(--mark)}
+.f p b{display:block;font-weight:650}
+.f p span{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--warn)}
+.f p em{font:700 16px/1.45 Gabarito,sans-serif;color:var(--ink)}
+.f.c{flex-direction:row-reverse}
+.f.c>i{background:var(--ink);color:#fff}
+.f.c p{border-radius:22px 22px 6px 22px;background:var(--ink);color:#fff}
+.f.c p span{color:#c9cdd3}
+.f.c p em{color:#fff}
+.app{margin:6px 39px 0;padding:20px;border:2px solid var(--due);border-radius:24px 24px 24px 6px;background:#fff}
+.app b{font-weight:650;font-size:17px}
+.app div{display:flex;gap:8px;margin-top:14px}
+.app s{display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border:1.4px solid #b4b8bf;border-radius:99px;font-weight:600;font-size:15px;text-decoration:none}
+.app s:first-child{border-color:var(--ink);background:var(--ink);color:#fff}
+.escreve{display:flex;align-items:center;justify-content:space-between;margin:0 14px 22px;padding:6px 6px 6px 21px;border-radius:99px;background:#fff;box-shadow:inset 0 0 0 1.4px #858282;color:var(--ink2)}
+.escreve svg{width:38px;height:38px}
+
+.faz{padding-top:clamp(170px,12vw,190px);padding-bottom:clamp(40px,4vw,64px)}
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:clamp(24px,2.6vw,36px)}
+.tres>div{display:grid;align-content:start;gap:4px;padding:26px 26px 28px;border-radius:26px;background:var(--c);color:var(--on)}
+.tres h3{font-size:28px}
+.tres p{max-width:34ch;font-size:19px}
+.tres .q{margin-top:16px;padding:12px 17px 13px;border-radius:20px 20px 20px 6px;background:#fff;color:var(--ink);font-size:17px}
+.tres .q.d{justify-self:end;border-radius:20px 20px 6px 20px;background:var(--ink);color:#fff}
+
+.lado{padding-bottom:clamp(48px,5vw,72px)}
+.lado dl{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:clamp(24px,2.6vw,36px)}
+.lado dl>div{padding:20px 22px 22px;border-radius:22px;background:var(--s);color:var(--p)}
+.lado dt{font-weight:700;font-size:21px}
+.lado dd{margin:3px 0 0}
+.casa{--c:#20242a;--on:#fff;--s:#20242a;--p:#fff}.entrada{--c:#1b7a4d;--on:#fff}.gasto{--c:#ff8a65;--on:#20242a;--s:#ffcbb9;--p:#8a2b0d}.conta{--c:#f6b93b;--on:#20242a;--s:#fbdf9c;--p:#6b4600}.meta{--s:#d9caf5;--p:#51309a}.guardado{--s:#b8e0e4;--p:#09545c}
+
+.fim{margin:0 clamp(10px,1.7vw,24px);border-radius:clamp(30px,3.4vw,48px);background:var(--ink);color:#fff}
+.fim .w{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:28px;padding-top:clamp(40px,4.5vw,64px);padding-bottom:clamp(40px,4.5vw,64px)}
+.fim .d{display:flex;align-items:center;gap:26px}
+.fim .d img{width:92px;height:92px;border-radius:25px}
+.fim .btn{background:var(--coral);color:var(--ink)}
+.fim .btn:hover{background:#ffa284}
+.fim :focus-visible{outline-color:#fff}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 32px;padding-top:28px!important;padding-bottom:36px!important;font-size:16px}
+
+@media(max-width:940px){
+  .topo .w{grid-template-columns:minmax(0,1fr);gap:0;padding-top:32px}
+  .fone{width:100%;max-width:410px;margin:48px auto -90px}
+  .faz{padding-top:140px}
+  .tres{gap:12px}
+  .tres>div{padding:20px 18px 22px}
+  .tres h3{font-size:24px}
+  .tres p{font-size:17px}
+  .tres .q{font-size:15px}
+  .lado dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 }
-* { margin:0; padding:0; box-sizing:border-box; }
-body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; line-height:1.6; }
-.container { max-width:1100px; margin:0 auto; padding:0 24px; }
-
-.hero {
-  text-align:center; padding:100px 24px 60px;
-  background:radial-gradient(ellipse at 50% 0%, rgba(0,200,83,0.12) 0%, transparent 60%);
+@media(max-width:660px){
+  .tres,.lado dl{grid-template-columns:minmax(0,1fr)}
 }
-.hero .tag { display:inline-block; background:rgba(0,200,83,0.15); color:var(--green); padding:6px 16px; border-radius:20px; font-size:13px; font-weight:500; margin-bottom:20px; }
-.hero h1 { font-size:clamp(2.5rem,6vw,4.5rem); font-weight:800; line-height:1.05; margin-bottom:16px; }
-.hero h1 .ia { background:linear-gradient(135deg, var(--green), #69F0AE); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
-.hero h1 .conta { color:#fff; }
-.hero .punchline { font-size:1.3rem; color:var(--muted); margin-bottom:12px; font-style:italic; }
-.hero .sub { font-size:1.1rem; color:var(--muted); max-width:600px; margin:0 auto 32px; }
-.hero .btn { display:inline-block; background:var(--green); color:#000; padding:14px 40px; border-radius:12px; font-weight:700; font-size:1.1rem; text-decoration:none; transition:.2s; }
-.hero .btn:hover { background:#00E676; transform:translateY(-2px); box-shadow:0 8px 30px rgba(0,200,83,0.3); }
-.hero-grid { display:grid; grid-template-columns:1.2fr .8fr; gap:40px; align-items:center; }
-.hero-mascot { display:flex; justify-content:center; }
-.hero-mascot img { width:min(280px,60vw); height:auto; border-radius:32px; filter:drop-shadow(0 12px 48px rgba(0,200,83,.25)); animation:float 5s ease-in-out infinite; }
-@keyframes float { 0%,100% { transform:translateY(0);} 50% { transform:translateY(-14px);} }
-@media (max-width:768px){ .hero-grid{grid-template-columns:1fr; gap:24px;} .hero-mascot img{width:min(200px,50vw);} }
-
-section { padding:80px 0; }
-section h2 { font-size:2rem; font-weight:700; margin-bottom:12px; }
-section h2 .hl { color:var(--green); }
-section .desc { color:var(--muted); max-width:600px; margin-bottom:32px; font-size:1.05rem; }
-
-.features { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:20px; }
-.card { background:var(--card); border:1px solid #1a1a1a; border-radius:16px; padding:28px; transition:.2s; }
-.card:hover { border-color:#2a2a2a; transform:translateY(-2px); }
-.card .icon { font-size:2rem; margin-bottom:12px; }
-.card h3 { font-size:1.1rem; margin-bottom:8px; color:#fff; }
-.card p { color:var(--muted); font-size:0.95rem; }
-
-.two-col { display:grid; grid-template-columns:1fr 1fr; gap:40px; align-items:center; }
-@media(max-width:768px) { .two-col { grid-template-columns:1fr; } }
-
-.pipeline { background:var(--card); border-radius:16px; padding:32px; border:1px solid #1a1a1a; }
-.pipeline-row { display:flex; align-items:center; gap:12px; padding:10px 0; flex-wrap:wrap; }
-.pipeline-step { background:#1a1a1a; padding:10px 18px; border-radius:10px; font-size:0.9rem; white-space:nowrap; }
-.pipeline-arrow { color:var(--green); font-weight:700; }
-.pipeline-result { background:rgba(0,200,83,0.1); border:1px solid rgba(0,200,83,0.3); color:var(--green); }
-
-.bento { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
-.bento-item { background:var(--card); border:1px solid #1a1a1a; border-radius:16px; padding:24px; }
-.bento-item .big-icon { font-size:2.5rem; margin-bottom:8px; }
-.bento-item h4 { font-size:1rem; color:#fff; margin-bottom:4px; }
-.bento-item span { color:var(--muted); font-size:0.85rem; }
-
-footer { text-align:center; padding:40px 24px; color:var(--muted); font-size:0.85rem; border-top:1px solid #1a1a1a; margin-top:40px; }
-footer a { color:var(--green); text-decoration:none; }
+@media(max-width:460px){
+  nav span a:first-child{display:none}
+  .topo .w{padding-left:20px;padding-right:20px}
+  .topo .lead{font-size:20px}
+  .fone{border-width:7px;border-radius:46px}
+  .app{margin-left:0;margin-right:0}
+  .falas{padding-left:10px;padding-right:10px}
+}
+html{scrollbar-width:thin;scrollbar-color:#c9bbb4 transparent}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 
-<section class="hero">
-  <div class="container hero-grid">
-    <div class="hero-text">
-      <div class="tag">🚀 IA + Finanças Pessoais</div>
-      <h1><span class="ia">IAs</span><span class="conta">Conta</span></h1>
-      <div class="punchline">"— E as conta?"<br>"— A IA resolve." 💬</div>
-      <p class="sub">O assistente financeiro inteligente do casal: conecte seus bancos pelo Open Finance, importe faturas automaticamente e converse com a IA pelo WhatsApp ou pelo painel web — sem planilha, sem complicação.</p>
-      <a href="/login" class="btn">✨ Começar agora</a>
-    </div>
-    <div class="hero-mascot">
-      <img src="/mascote.svg" alt="Mascote do IAsConta: duas moedas e um robô sorridente" width="280" height="280" />
-    </div>
-  </div>
-</section>
+<nav class="w">
+  <a href="/" aria-label="IAsConta, página inicial"><b><img src="/icones/icone.svg" alt="">IAsConta</b></a>
+  <span><a href="#como">Como funciona</a><a href="/login">Entrar</a></span>
+</nav>
 
-<section>
-  <div class="container">
-    <h2>Como <span class="hl">funciona</span></h2>
-    <p class="desc">Envie uma mensagem no WhatsApp como se estivesse falando com alguém — ou use o painel web para importar faturas, definir metas e acompanhar relatórios. A IA entende o que você quer e processa na hora.</p>
-    <div class="pipeline">
-      <div class="pipeline-row">
-        <div class="pipeline-step">📱 WhatsApp</div>
-        <span class="pipeline-arrow">→</span>
-        <div class="pipeline-step">🧠 IA (Groq/Gemini)</div>
-        <span class="pipeline-arrow">→</span>
-        <div class="pipeline-step">🔍 Regex Inteligente</div>
-        <span class="pipeline-arrow">→</span>
-        <div class="pipeline-step">💾 PostgreSQL</div>
-        <span class="pipeline-arrow">→</span>
-        <div class="pipeline-step pipeline-result">✅ Registrado!</div>
-      </div>
+<main>
+<div class="topo">
+  <div class="w">
+    <div>
+      <svg class="dupla" viewBox="0 0 127 101" fill="none" aria-hidden="true">
+        <path d="M74 6h24c15 0 25 10 25 24v7c0 10-4 17-11 21l3 13c.4 2-1.8 3.4-3.4 2.2L97 62H74c-15 0-25-10-25-24v-8c0-14 10-24 25-24z" fill="#20242a"/><g fill="#fff"><ellipse cx="85" cy="29" rx="4.1" ry="5.2"/><ellipse cx="104" cy="29" rx="4.1" ry="5.2"/></g><path d="M89 41c3 4.2 9 4.2 12 0" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="112.5" cy="38.5" r="3.6" fill="#ff8a65"/>
+        <path d="M29 30h25c15 0 25 10 25 24v6c0 14-10 24-25 24H34L18.6 96.2C17 97.4 14.8 96 15.2 94l3-13C10 77 4 69.5 4 60v-6c0-14 10-24 25-24z" fill="#fff" stroke="#ffb59d" stroke-width="5" paint-order="stroke"/><g fill="#20242a"><ellipse cx="33" cy="53" rx="4.3" ry="5.4"/><ellipse cx="53" cy="53" rx="4.3" ry="5.4"/></g><path d="M36 65.5c4 5.5 11 5.5 15 0" stroke="#20242a" stroke-width="3.5" stroke-linecap="round"/><g fill="#ff8a65"><circle cx="24" cy="62.5" r="4"/><circle cx="62" cy="62.5" r="4"/></g>
+      </svg>
+      <h1>Falar de dinheiro sem ter que marcar conversa.</h1>
+      <p class="lead">Cada gasto entra como mensagem, com o nome de quem gastou.</p>
+      <a class="btn" href="/login">Começar a conversa</a>
     </div>
-  </div>
-</section>
-
-<section>
-  <div class="container">
-    <h2>Tudo que o <span class="hl">IAsConta</span> faz</h2>
-    <p class="desc">De gastos do dia a dia a relatórios anuais — tudo integrado, automático e inteligente.</p>
-    <div class="features">
-      <div class="card">
-        <div class="icon">🏦</div>
-        <h3>Open Finance</h3>
-        <p>Conecte seu banco (Caixa, Nubank e mais) e importe transações e faturas automaticamente — com ciclo real de fechamento e sincronização via webhook.</p>
+    <div class="fone" role="img" aria-label="Exemplo do app no celular: o saldo no banco, as contas que vencem na semana, a Marina anotou a feira de sábado, R$ 94,50, o Caio anotou o supermercado, R$ 312,48, e o app avisa que a conta de água venceu.">
+      <header><div>Marina e Caio</div></header>
+      <div class="saldo"><div><small>No banco agora</small><b class="num">R$ 6.313,42</b></div><div><small>Sobram no mês</small><b class="num">R$ 5.958,80</b></div></div>
+      <div class="sem"><span class="h">hoje<b>26</b><i style="background:#c3203a"></i></span><span>dom<b>27</b><i></i></span><span>seg<b>28</b><i style="background:#e0532b"></i></span><span>ter<b>29</b><i></i></span><span>qua<b>30</b><i style="background:#a86f00"></i></span><span>qui<b>31</b><i></i></span><span>sex<b>1</b><i></i></span></div>
+      <div class="falas">
+        <div class="f"><i>M</i><p><b>Feira de sábado</b><span>Alimentação, da casa <em class="num">R$ 94,50</em></span></p></div>
+        <div class="f c"><i>C</i><p><b>Supermercado Bom Dia</b><span>Alimentação, da casa <em class="num">R$ 312,48</em></span></p></div>
+        <div class="f"><i>M</i><p><b>Farmácia</b><span>Saúde <em class="num">R$ 86,20</em></span></p></div>
+        <div class="app"><b>A água venceu dia 22.</b><p class="sub"><span class="num">R$ 96,40</span>, e tá com o Caio.</p><div><s>Paguei</s><s>Pra Marina</s></div></div>
       </div>
-      <div class="card">
-        <div class="icon">💬</div>
-        <h3>WhatsApp Bot Inteligente</h3>
-        <p>Registre transações conversando. "Gastei 50 reais em mercado" e pronto. A IA entende contexto, valores, categorias e até parcelamentos.</p>
-      </div>
-      <div class="card">
-        <div class="icon">📄</div>
-        <h3>Importação de Faturas</h3>
-        <p>Envie o PDF da fatura Caixa ou o CSV do Nubank. A IA extrai cada transação automaticamente — sem digitar nada.</p>
-      </div>
-      <div class="card">
-        <div class="icon">👫</div>
-        <h3>Gestão de Casal</h3>
-        <p>Salários separados, gastos individuais e compartilhados. O sistema calcula quanto cada um gastou, quanto sobrou e o percentual da renda.</p>
-      </div>
-      <div class="card">
-        <div class="icon">📊</div>
-        <h3>Dashboard em Tempo Real</h3>
-        <p>WebSocket com atualização ao vivo. Veja seus gastos entrarem no dashboard no mesmo instante, com gráficos por categoria.</p>
-      </div>
-      <div class="card">
-        <div class="icon">🏷️</div>
-        <h3>Categorização Automática</h3>
-        <p>+100 palavras-chave mapeadas. A IA classifica cada gasto automaticamente: mercado, transporte, saúde, beleza, lazer...</p>
-      </div>
-      <div class="card">
-        <div class="icon">📆</div>
-        <h3>Contas Fixas</h3>
-        <p>Cadastre contas recorrentes: "criar conta fixa FIES 522,00 dia 15". O sistema rastreia vencimentos e projeta o mês.</p>
-      </div>
-      <div class="card">
-        <div class="icon">💳</div>
-        <h3>Métodos de Pagamento</h3>
-        <p>Débito, crédito, Nubank, Caixa — o sistema detecta automaticamente e rastreia por método.</p>
-      </div>
-      <div class="card">
-        <div class="icon">📈</div>
-        <h3>Metas Financeiras</h3>
-        <p>Defina objetivos: "quero juntar R$10.000 para uma viagem". Acompanhe o progresso e receba projeções.</p>
-      </div>
-      <div class="card">
-        <div class="icon">💰</div>
-        <h3>Investimentos</h3>
-        <p>Registre e acompanhe sua carteira de investimentos com rentabilidade e alocação por tipo de ativo.</p>
-      </div>
-      <div class="card">
-        <div class="icon">📅</div>
-        <h3>Relatórios Anuais</h3>
-        <p>Resumo mês a mês do ano inteiro. Veja tendências, compare meses e entenda seus padrões de consumo.</p>
-      </div>
-      <div class="card">
-        <div class="icon">🔐</div>
-        <h3>Segurança de Banco</h3>
-        <p>JWT, bcrypt, rate limiting, middleware de segurança, portas isoladas. Seus dados financeiros protegidos com padrão enterprise.</p>
-      </div>
-      <div class="card">
-        <div class="icon">🔗</div>
-        <h3>Integração Multicanal</h3>
-        <p>WhatsApp, Telegram, Discord. O mesmo bot responde em todos os canais. API aberta para extensões.</p>
+      <div class="escreve">gastei 50 no mercado
+        <svg viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="19" fill="#20242a"/><path d="M13.5 19h11m-4.5-4.5 4.5 4.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
     </div>
   </div>
-</section>
+</div>
 
-<section>
-  <div class="container">
-    <h2>O que você pode <span class="hl">perguntar</span> no WhatsApp</h2>
-    <div class="bento">
-      <div class="bento-item"><div class="big-icon">💰</div><h4>"Salário do casal"</h4><span>Resposta direta do banco, sem IA</span></div>
-      <div class="bento-item"><div class="big-icon">📊</div><h4>"Resumo do mês"</h4><span>Receitas, despesas, saldo e top categorias</span></div>
-      <div class="bento-item"><div class="big-icon">🛒</div><h4>"Gastei 50 em mercado"</h4><span>Regex processa, IA confirma se precisar</span></div>
-      <div class="bento-item"><div class="big-icon">📎</div><h4>Enviar PDF da Caixa</h4><span>IA extrai cada linha da fatura</span></div>
-      <div class="bento-item"><div class="big-icon">📋</div><h4>"Onde posso economizar?"</h4><span>IA analisa padrões e sugere cortes</span></div>
-      <div class="bento-item"><div class="big-icon">🎯</div><h4>"Meta da viagem"</h4><span>Progresso e projeção de conclusão</span></div>
-      <div class="bento-item"><div class="big-icon">👨</div><h4>"Salário do marido"</h4><span>Dados individuais por pessoa</span></div>
-      <div class="bento-item"><div class="big-icon">📈</div><h4>"Relatório anual 2026"</h4><span>Comparativo mês a mês</span></div>
-    </div>
+<section class="w faz" id="como">
+  <h2 style="max-width:14ch">O app só entra quando precisa.</h2>
+  <div class="tres">
+    <div class="conta"><h3>Lembra</h3><p>A conta venceu e ninguém pagou. Ele põe na conversa e espera alguém dizer que pagou.</p><p class="q">A água venceu dia 22.</p></div>
+    <div class="gasto"><h3>Soma</h3><p>Tu escreve “gastei 50 no mercado” e ele já anota na categoria certa.</p><p class="q d">gastei 50 no mercado</p></div>
+    <div class="entrada"><h3>Resume</h3><p>Manda “saldo” no WhatsApp e vem o que entrou, o que saiu e o que sobrou.</p><p class="q">Sobraram <b class="num">R$ 5.958,80</b></p></div>
   </div>
 </section>
 
-<section>
-  <div class="container">
-    <h2>Tecnologia de <span class="hl">ponta</span></h2>
-    <p class="desc">Stack moderna, escalável e 100% self-hosted. Seus dados nunca saem do seu servidor.</p>
-    <div class="bento">
-      <div class="bento-item"><h4>🧠 IA</h4><span>Groq (Llama 3.3) + Gemini + Regex inteligente</span></div>
-      <div class="bento-item"><h4>⚛️ Frontend</h4><span>React 18 + TypeScript + Vite + Tailwind</span></div>
-      <div class="bento-item"><h4>🔧 Backend</h4><span>Node.js + Express + Prisma ORM</span></div>
-      <div class="bento-item"><h4>🗄️ Banco</h4><span>PostgreSQL 16 + Redis 7</span></div>
-      <div class="bento-item"><h4>🐳 Infra</h4><span>Docker + Traefik + Cloudflare Tunnel</span></div>
-      <div class="bento-item"><h4>📱 WhatsApp</h4><span>Evolution API + Baileys (WebSocket)</span></div>
-    </div>
-  </div>
+<section class="w lado">
+  <h2>O que dá pra deixar com ele</h2>
+  <dl>
+    <div class="gasto"><dt>A fatura do cartão</dt><dd>Conecta o banco pelo Open Finance e as compras chegam sozinhas. Se preferir, manda o PDF da Caixa ou o CSV do Nubank.</dd></div>
+    <div class="conta"><dt>As contas do mês</dt><dd>Luz, internet, prestação. Dá pra ver o que falta pagar, o que atrasou e qual parcela tá acabando.</dd></div>
+    <div class="meta"><dt>A meta de vocês</dt><dd>A viagem, a reserva, o carro. Quanto já tem e quanto falta guardar por mês.</dd></div>
+    <div class="casa"><dt>No celular</dt><dd>Funciona no iPhone e no Android, direto da tela de início e sem baixar nada na loja.</dd></div>
+    <div class="guardado"><dt>Os dados do banco</dt><dd>A senha do banco nunca passa por aqui. Quem conecta é a Pluggy, e a autorização sai quando tu quiser. Se uma mensagem precisar de IA pra ser entendida, o texto dela vai pra Groq.</dd></div>
+  </dl>
 </section>
 
-<section>
-  <div class="container" style="text-align:center;">
-    <h2>Pronto para resolver <span class="hl">as conta</span>?</h2>
-    <p class="desc" style="margin:16px auto 24px;">Crie sua conta grátis em menos de um minuto e comece a controlar as finanças do casal — pelo WhatsApp ou pelo painel web.</p>
-    <a href="/login" class="btn">🌐 Acessar IAsConta</a>
-    <p style="margin-top:16px; color:var(--muted); font-size:0.9rem;">Disponível também em: WhatsApp · Telegram · Discord</p>
+<section class="fim">
+  <div class="w">
+    <div class="d"><img src="/icones/icone.svg" alt=""><h2>Bora ver as conta?</h2></div>
+    <a class="btn" href="/login">Criar conta grátis</a>
   </div>
 </section>
+</main>
 
-<footer>
-  <div class="container">
-    <p><strong>IAsConta</strong> — "e as conta?" a IA resolve. ✨</p>
-    <p style="margin-top:8px;">Feito com 💚 no Brasil · <a href="https://iasconta.jesielpfeifer.com/login">iasconta.jesielpfeifer.com</a></p>
-  </div>
+<footer class="w">
+  <b>IAsConta. E as conta?</b>
+  <span class="sub">Marina e Caio são inventados, e os valores também.</span>
 </footer>
 
 </body>

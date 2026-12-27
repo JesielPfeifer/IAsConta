@@ -1,10 +1,10 @@
 import { logger } from '../../lib/logger.js';
 import { Router, Request, Response } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { brl } from "../../lib/money.js";
 
 const router = Router();
-const prisma = new PrismaClient();
 
 router.use(authMiddleware);
 
@@ -650,7 +650,7 @@ router.get("/by-payment", async (req: Request, res: Response) => {
     const { start, end } = getMonthRange(req.query.month as string);
 
     // Bill-aware: card purchases linked to a fatura are counted once via the
-    // Bill row (paymentMethod "Fatura Cartão"), same rule as /summary.
+    // Bill row ("Fatura do cartão" ou "Contas"), same rule as /summary.
     const [transactions, bills] = await Promise.all([
       prisma.transaction.findMany({
         where: { userId: user.id, type: "EXPENSE", date: { gte: start, lt: end }, billId: null, isHidden: false },
@@ -666,7 +666,8 @@ router.get("/by-payment", async (req: Request, res: Response) => {
       byPayment[method] = (byPayment[method] || 0) + tx.amount;
     }
     for (const bill of bills) {
-      const method = "Fatura Cartão";
+      // Luz, financiamento e recorrente não são cartão.
+      const method = bill.pluggyAccountId || bill.paymentMethod ? "Fatura do cartão" : "Contas";
       byPayment[method] = (byPayment[method] || 0) + bill.amount;
     }
 
@@ -845,7 +846,7 @@ router.get("/tip", async (req: Request, res: Response) => {
     const groqKey = process.env.GROQ_API_KEY || "";
     if (groqKey) {
       try {
-        const ctx = topCategories.map((c) => `${c.name}: R$${c.total.toFixed(2)}`).join(", ");
+        const ctx = topCategories.map((c) => `${c.name}: ${brl(c.total)}`).join(", ");
         const prompt = `Analise estes gastos do mes e de UMA dica simples e direta para economizar (max 100 caracteres): ${ctx}`;
 
         const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -869,7 +870,7 @@ router.get("/tip", async (req: Request, res: Response) => {
 
     const fallback =
       topCategories.length > 0
-        ? `Sua maior despesa e ${topCategories[0].name} (R$${topCategories[0].total.toFixed(2)}). Tente definir um limite mensal!`
+        ? `Sua maior despesa é ${topCategories[0].name} (${brl(topCategories[0].total)}). Dá para combinar um limite por mês.`
         : "Registre seus gastos para receber dicas personalizadas.";
     res.json({ tip: fallback, topCategories });
   } catch (err) {

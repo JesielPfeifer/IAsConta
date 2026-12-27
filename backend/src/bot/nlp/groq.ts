@@ -74,7 +74,8 @@ function normalizeParsed(raw: any): ParsedTransaction {
   if (typeof raw.amount === 'number') {
     amount = raw.amount;
   } else if (typeof raw.amount === 'string') {
-    const cleaned = raw.amount.replace(/\./g, '').replace(',', '.');
+    const texto = raw.amount.trim();
+    const cleaned = /^\d+\.\d{1,2}$/.test(texto) ? texto : texto.replace(/\./g, '').replace(',', '.');
     amount = parseFloat(cleaned);
     if (isNaN(amount)) amount = null;
   }
@@ -165,7 +166,7 @@ REGRAS CRITICAS:
 - NAO invente numeros, datas ou valores
 - Se um dado nao estiver no contexto, diga exatamente "Nao tenho essa informacao"
 - Responda SEMPRE em portugues do Brasil
-- Valores monetarios: use R$ com virgula decimal (R$1.500,00)
+- Valores monetarios: use R$ com ponto de milhar e virgula decimal (R$ 1.500,00)
 - Maximo 250 caracteres por resposta
 - Seja direto e objetivo`
       },

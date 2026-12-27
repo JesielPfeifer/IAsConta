@@ -1,21 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../api/client';
-import {
-  X,
-  ChevronLeft,
-  ChevronRight,
-  Check,
-  DollarSign,
-  CreditCard,
-  Users,
-  PartyPopper,
-  Landmark,
-  LayoutDashboard,
-  MessageCircle,
-  Loader2,
-  Wallet2,
-} from 'lucide-react';
+import { Brand, Dupla } from './ui';
 
 /**
  * Wizard de setup inicial (onboarding pós-login).
@@ -34,7 +20,7 @@ interface SetupStatus {
   missing: string[];
 }
 
-const STEP_LABELS = ['Boas-vindas', 'Salário', 'Cartão', 'Casal', 'Concluído'];
+const STEP_LABELS = ['Começo', 'Salário', 'Cartão', 'Vocês', 'Fim'];
 
 export default function SetupWizard() {
   const { user, updateUser } = useAuth();
@@ -42,6 +28,8 @@ export default function SetupWizard() {
   const [visible, setVisible] = useState(false);
   const [checking, setChecking] = useState(true);
   const [step, setStep] = useState(0);
+  /** O que foi salvo de verdade em cada passo. Pulado fica vazio, mesmo com texto no campo. */
+  const [respostas, setRespostas] = useState<Record<number, string>>({});
 
   const [salary, setSalary] = useState('');
   const [cardName, setCardName] = useState('');
@@ -88,10 +76,6 @@ export default function SetupWizard() {
     setVisible(false);
   }
 
-  async function skipAll() {
-    await finish();
-  }
-
   /** Avança uma etapa salvando os dados preenchidos (etapas são opcionais). */
   async function next() {
     setError('');
@@ -99,7 +83,7 @@ export default function SetupWizard() {
     try {
       // Etapa 2 — Salário mensal
       if (step === 1 && salary.trim()) {
-        const parsed = parseFloat(salary.replace(',', '.'));
+        const parsed = numero(salary);
         if (Number.isFinite(parsed) && parsed > 0) {
           const updated = await api<{ salary: number | null }>('/api/users/me', {
             method: 'PUT',
@@ -107,7 +91,7 @@ export default function SetupWizard() {
           });
           updateUser({ salary: updated.salary });
         } else {
-          setError('Informe um valor válido (ex.: 4500) ou pule a etapa.');
+          setError('Põe só o número, como 4500, ou pula esta.');
           setSaving(false);
           return;
         }
@@ -127,16 +111,27 @@ export default function SetupWizard() {
         });
       }
     } catch (err: any) {
-      setError(err?.message || 'Não foi possível salvar. Tente novamente.');
+      setError(err?.message || 'Não deu pra salvar. Tenta de novo.');
       setSaving(false);
       return;
     }
+    responder(step === 1 && salary.trim() ? formatar(salary) : step === 2 ? cardName.trim() : step === 3 ? [husbandName.trim(), wifeName.trim()].filter(Boolean).join(' e ') : '');
     setSaving(false);
     if (isLast) {
       await finish();
     } else {
       setStep((s) => s + 1);
     }
+  }
+
+  function responder(texto: string) {
+    if (texto) setRespostas((r) => ({ ...r, [step]: texto }));
+  }
+
+  // Pular não apaga o que já foi salvo: quem volta e pula continua com a resposta de antes.
+  function pular() {
+    setError('');
+    setStep((s) => s + 1);
   }
 
   function back() {
@@ -146,235 +141,89 @@ export default function SetupWizard() {
 
   if (!visible || checking) return null;
 
-  const inputClass =
-    'w-full bg-white/[0.03] border border-white/10 rounded-xl pl-10 pr-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/30 transition-all duration-200';
+  const perguntas = [
+    `Oi${firstName ? `, ${firstName}` : ''}! Me conta três coisas pro mês não abrir vazio. Se não quiser responder, é só pular.`,
+    'Quanto cai na tua conta por mês, já com os descontos?',
+    'E qual cartão de crédito tu usa?',
+    'Última: como vocês se chamam? Assim dá pra saber quem gastou o quê.',
+    `${Object.values(respostas).some(Boolean) ? 'Pronto, tá salvo.' : 'Tranquilo, dá pra pôr tudo depois.'} Se quiser que as compras cheguem sozinhas, conecta o banco em Configuração. É lá que liga o WhatsApp também.`,
+  ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-950/80 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-2xl bg-gray-900 border border-white/10 shadow-2xl shadow-black/50 overflow-hidden">
-        {/* Cabeçalho */}
-        <div className="px-7 pt-7 pb-4 relative">
-          <button
-            onClick={finish}
-            aria-label="Fechar"
-            className="absolute right-4 top-4 p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/5 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/25">
-              <Wallet2 className="w-5 h-5 text-white" strokeWidth={2.5} />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-white tracking-tight">Setup inicial</h2>
-              <p className="text-xs text-gray-500">Configure o essencial em poucos minutos</p>
-            </div>
-          </div>
+    <div className="fixed inset-0 z-50 !m-0 px-lados flex flex-col bg-ela pt-topo pb-base" role="dialog" aria-modal="true" aria-label="Primeira configuração">
+      <header className="flex shrink-0 items-center justify-between px-5 py-3 md:px-8">
+        <Brand />
+        {!isLast && <button type="button" onClick={finish} className="font-semibold">Pular tudo</button>}
+      </header>
 
-          {/* Indicador de etapas */}
-          <div className="flex items-center gap-1.5 mt-5">
-            {STEP_LABELS.map((label, i) => (
-              <div key={label} className="flex-1" title={label}>
-                <div
-                  className={`h-1 rounded-full transition-all duration-300 ${
-                    i <= step ? 'bg-emerald-500' : 'bg-white/10'
-                  }`}
-                />
+      <form
+        className="mx-auto my-auto flex max-h-full min-h-0 w-full max-w-[680px] flex-col rounded-[30px] bg-paper p-5 shadow-[0_28px_60px_-28px_rgb(138_43_13/.45)] max-sm:flex-1 max-sm:rounded-b-none md:p-7"
+        onSubmit={(e) => { e.preventDefault(); if (!saving) next(); }}
+      >
+        <div className="min-h-0 space-y-2.5 overflow-y-auto pb-4 max-sm:flex-1" aria-live="polite">
+          {step === 0 && <Dupla size={150} className="mb-4" />}
+          {perguntas.slice(0, step + 1).map((q, i) => (
+            <div key={i} className="space-y-2.5">
+              <div className="balao balao-ela balao-esq !max-w-none">
+                {q}
+                {i === 2 && step === 2 && (
+                  <span className="mt-3 flex flex-wrap gap-2">
+                    {CARTOES.map((c) => (
+                      <button key={c} type="button" onClick={() => setCardName(c)} aria-pressed={cardName === c} className={`btn btn-sm ${cardName === c ? 'btn-ink' : ''}`}>{c}</button>
+                    ))}
+                  </span>
+                )}
               </div>
-            ))}
-          </div>
-          <p className="text-[11px] uppercase tracking-wider text-emerald-400/80 font-medium mt-2">
-            Passo {step + 1} de {totalSteps} · {STEP_LABELS[step]}
-          </p>
-        </div>
-
-        {/* Conteúdo */}
-        <div className="px-7 pb-2 min-h-[280px]">
-          {error && (
-            <div className="mb-4 bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2.5 text-red-400 text-sm">
-              {error}
-            </div>
-          )}
-
-          {step === 0 && (
-            <div>
-              <h3 className="text-xl font-bold text-white">
-                Bem-vindo{firstName ? `, ${firstName}` : ''}! 👋
-              </h3>
-              <p className="text-sm text-gray-400 mt-2 leading-relaxed">
-                Vamos deixar seu IAsConta pronto para controlar as finanças do casal. São só
-                alguns passos rápidos — e você pode pular qualquer um deles.
-              </p>
-              <ul className="mt-5 space-y-3">
-                <StepRow icon={<DollarSign className="w-4 h-4 text-emerald-400" />} title="Seu salário mensal" desc="Base para as projeções do mês e do dashboard." />
-                <StepRow icon={<CreditCard className="w-4 h-4 text-emerald-400" />} title="Seu cartão de crédito" desc="Registre a forma de pagamento para lançar compras." />
-                <StepRow icon={<Users className="w-4 h-4 text-emerald-400" />} title="Nomes do casal" desc="Relatórios e comparações por pessoa." />
-                <StepRow icon={<Landmark className="w-4 h-4 text-emerald-400" />} title="Conecte seu banco depois" desc="Em Configuração, o Open Finance (Pluggy) importa transações e faturas automaticamente." />
-              </ul>
-            </div>
-          )}
-
-          {step === 1 && (
-            <div>
-              <h3 className="text-xl font-bold text-white">Qual é o seu salário mensal?</h3>
-              <p className="text-sm text-gray-400 mt-2 leading-relaxed">
-                Usamos esse valor nas projeções de renda e no resumo do mês. Você pode ajustar a
-                qualquer momento na página Salário.
-              </p>
-              <label className="block text-sm font-medium text-gray-400 mt-5 mb-1.5">
-                Salário mensal (líquido)
-              </label>
-              <div className="relative">
-                <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={salary}
-                  onChange={(e) => setSalary(e.target.value)}
-                  placeholder="Ex.: 4500"
-                  className={inputClass}
-                />
-              </div>
-              <p className="text-xs text-gray-600 mt-2">Deixe em branco e clique em “Pular etapa” se preferir.</p>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div>
-              <h3 className="text-xl font-bold text-white">Quais cartões de crédito você usa?</h3>
-              <p className="text-sm text-gray-400 mt-2 leading-relaxed">
-                Registre o nome do cartão (ex.: Nubank, Caixa) para classificar as compras por
-                forma de pagamento.
-              </p>
-              <label className="block text-sm font-medium text-gray-400 mt-5 mb-1.5">
-                Nome do cartão
-              </label>
-              <div className="relative">
-                <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                <input
-                  type="text"
-                  value={cardName}
-                  onChange={(e) => setCardName(e.target.value)}
-                  placeholder="Ex.: Nubank"
-                  className={inputClass}
-                />
-              </div>
-              <p className="text-xs text-gray-600 mt-2">
-                Dica: para importar faturas automaticamente, conecte seu banco em{' '}
-                <span className="text-emerald-400/80">Configuração → Open Finance</span>.
-              </p>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div>
-              <h3 className="text-xl font-bold text-white">Quem faz parte do casal?</h3>
-              <p className="text-sm text-gray-400 mt-2 leading-relaxed">
-                Os nomes aparecem nos relatórios por pessoa (marido/esposa) e no bot do WhatsApp.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1.5">Nome do marido</label>
-                  <input
-                    type="text"
-                    value={husbandName}
-                    onChange={(e) => setHusbandName(e.target.value)}
-                    placeholder="Ex.: Jesi"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1.5">Nome da esposa</label>
-                  <input
-                    type="text"
-                    value={wifeName}
-                    onChange={(e) => setWifeName(e.target.value)}
-                    placeholder="Ex.: Duda"
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {step === 4 && (
-            <div className="text-center py-2">
-              <div className="mx-auto w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
-                <PartyPopper className="w-8 h-8 text-emerald-400" />
-              </div>
-              <h3 className="text-xl font-bold text-white mt-4">Tudo pronto! 🎉</h3>
-              <p className="text-sm text-gray-400 mt-2 leading-relaxed">
-                Seu setup básico está salvo. Próximos passos para extrair o máximo do IAsConta:
-              </p>
-              <ul className="mt-4 space-y-2 text-left max-w-sm mx-auto">
-                <StepRow icon={<Landmark className="w-4 h-4 text-emerald-400" />} title="Conecte seu banco (Open Finance)" desc="Importa transações e faturas automaticamente." />
-                <StepRow icon={<MessageCircle className="w-4 h-4 text-emerald-400" />} title="Ative o bot no WhatsApp" desc="Registre gastos conversando, direto do grupo." />
-                <StepRow icon={<LayoutDashboard className="w-4 h-4 text-emerald-400" />} title="Acompanhe o dashboard" desc="Saldo, comparação com o mês anterior e dicas da IA." />
-              </ul>
-            </div>
-          )}
-        </div>
-
-        {/* Ações */}
-        <div className="px-7 py-5 flex items-center justify-between gap-2 border-t border-white/5 mt-4">
-          <button
-            onClick={step === 0 ? skipAll : back}
-            className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 px-2 py-1.5 rounded-lg hover:bg-white/5 transition-colors"
-          >
-            {step === 0 ? <X className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
-            {step === 0 ? 'Pular tudo' : 'Voltar'}
-          </button>
-
-          <div className="flex items-center gap-2">
-            {!isLast && step > 0 && (
-              <button
-                onClick={() => {
-                  setError('');
-                  setStep((s) => s + 1);
-                }}
-                disabled={saving}
-                className="text-xs text-gray-400 hover:text-gray-200 px-2 py-1.5 rounded-lg hover:bg-white/5 transition-colors disabled:opacity-50"
-              >
-                Pular etapa
-              </button>
-            )}
-            <button
-              onClick={next}
-              disabled={saving}
-              className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 disabled:opacity-50 text-white shadow-lg shadow-emerald-500/20 transition-all"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Salvando...
-                </>
-              ) : isLast ? (
-                <>
-                  <Check className="w-4 h-4" /> Começar a usar
-                </>
-              ) : (
-                <>
-                  Próximo <ChevronRight className="w-4 h-4" />
-                </>
+              {i > 0 && i < step && (
+                <div className="flex justify-end"><span className="balao balao-ele balao-dir font-medium">{respostas[i] || 'Pulei'}</span></div>
               )}
-            </button>
-          </div>
+            </div>
+          ))}
+          {error && <div className="note note-due" role="alert">{error}</div>}
         </div>
-      </div>
+
+        {step === 1 && <Resposta label="Salário por mês" value={salary} onChange={setSalary} placeholder="4.500,00" inputMode="decimal" />}
+        {step === 2 && <Resposta label="Nome do cartão" value={cardName} onChange={setCardName} placeholder="Outro cartão" />}
+        {step === 3 && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Resposta label="Nome dele" value={husbandName} onChange={setHusbandName} placeholder="Nome dele" />
+            <Resposta label="Nome dela" value={wifeName} onChange={setWifeName} placeholder="Nome dela" foco={false} />
+          </div>
+        )}
+
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <span className="flex gap-4">
+            {step > 0 && !isLast && <button type="button" onClick={back} className="link">Voltar</button>}
+            {step > 0 && !isLast && <button type="button" onClick={pular} disabled={saving} className="link">Pular esta</button>}
+          </span>
+          <button type="submit" disabled={saving} className="btn btn-ink">
+            {saving ? 'Salvando' : isLast ? 'Abrir a conversa' : step === 0 ? 'Bora' : 'Continuar'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
 
-function StepRow({ icon, title, desc }: { icon: React.ReactNode; title: string; desc: string }) {
+const CARTOES = ['Nubank', 'Inter', 'Caixa'];
+
+/** Aceita "4500", "4500,50" e "4.500,50". */
+function numero(texto: string): number {
+  const t = texto.trim().replace(/[R$\s]/g, '');
+  return parseFloat(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t);
+}
+
+function formatar(texto: string): string {
+  const n = numero(texto);
+  return Number.isFinite(n) ? n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : texto;
+}
+
+function Resposta({ label, value, onChange, placeholder, inputMode, foco = true }: {
+  label: string; value: string; onChange: (v: string) => void; placeholder: string; inputMode?: 'decimal'; foco?: boolean;
+}) {
   return (
-    <li className="flex items-start gap-3">
-      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-        {icon}
-      </span>
-      <div>
-        <p className="text-sm font-medium text-white">{title}</p>
-        <p className="text-xs text-gray-500 mt-0.5">{desc}</p>
-      </div>
-    </li>
+    <div className="compor">
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={label} inputMode={inputMode} autoFocus={foco} autoComplete="off" />
+    </div>
   );
 }

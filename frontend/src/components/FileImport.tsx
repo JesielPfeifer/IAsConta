@@ -1,6 +1,6 @@
 import { useState, useRef, type DragEvent } from 'react';
 import { api } from '../api/client';
-import { X, UploadCloud, CheckCircle, FileText } from 'lucide-react';
+import { Dialog, Field, nomeDoMes } from './ui';
 import dayjs from 'dayjs';
 
 interface Props {
@@ -62,13 +62,6 @@ function parseInstallment(description: string, provided?: { current: number; tot
   return null;
 }
 
-function formatMonthLabel(monthStr: string): string {
-  const months = ['Janeiro', 'Fevereiro', 'Marco', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-  const [year, month] = monthStr.split('-');
-  const monthIdx = parseInt(month) - 1;
-  return `${months[monthIdx] || month} ${year}`;
-}
-
 export default function FileImport({ onClose, onSuccess }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState('');
@@ -107,13 +100,13 @@ export default function FileImport({ onClose, onSuccess }: Props) {
       });
 
       if (!result.success && result.transactions.length === 0) {
-        setError(result.errors?.join('; ') || 'Formato não reconhecido');
+        setError(result.errors?.join('; ') || 'Não reconhecemos esse arquivo. Vale o PDF da Caixa ou o CSV do Nubank.');
         setUploading(false);
         return;
       }
 
       if (!result.transactions || result.transactions.length === 0) {
-        setError('Nenhuma transação encontrada no arquivo.');
+        setError('Não achamos nenhum lançamento nesse arquivo.');
         setUploading(false);
         return;
       }
@@ -203,7 +196,7 @@ export default function FileImport({ onClose, onSuccess }: Props) {
       });
       onSuccess();
     } catch (err: any) {
-      setError(err.message || 'Erro ao processar arquivo');
+      setError(err.message || 'Não deu pra ler o arquivo.');
     } finally {
       setUploading(false);
     }
@@ -211,115 +204,70 @@ export default function FileImport({ onClose, onSuccess }: Props) {
 
   if (summary) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-        <div className="bg-gray-900 border border-gray-800 rounded-xl w-full max-w-md">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-800">
-            <h2 className="text-lg font-semibold text-white">Importacao Concluida</h2>
-            <button onClick={onClose} className="p-1 hover:bg-gray-800 rounded text-gray-400 hover:text-white"><X className="w-5 h-5" /></button>
-          </div>
-          <div className="p-5 space-y-4">
-            <div className="flex items-center justify-center py-4">
-              <CheckCircle className="w-16 h-16 text-emerald-400" />
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex justify-between items-center bg-gray-800 rounded-lg px-4 py-3">
-                <span className="text-sm text-gray-400">Transacoes importadas</span>
-                <span className="text-lg font-bold text-emerald-400">{summary.transactions}</span>
-              </div>
-              {summary.bills > 0 && (
-                <div className="flex justify-between items-center bg-gray-800 rounded-lg px-4 py-3">
-                  <span className="text-sm text-gray-400">Parcelas futuras (contas fixas)</span>
-                  <span className="text-lg font-bold text-yellow-400">{summary.bills}</span>
-                </div>
-              )}
-              {summary.failed > 0 && (
-                <div className="flex justify-between items-center bg-gray-800 rounded-lg px-4 py-3">
-                  <span className="text-sm text-gray-400">Falhas</span>
-                  <span className="text-lg font-bold text-red-400">{summary.failed}</span>
-                </div>
-              )}
-            </div>
-
-            <div className="bg-gray-800 rounded-lg px-4 py-3">
-              <p className="text-sm text-gray-400 mb-2">Adicionadas aos meses:</p>
-              <div className="flex flex-wrap gap-2">
-                {summary.months.map(m => (
-                  <span key={m} className="px-3 py-1 bg-emerald-500/10 text-emerald-400 rounded-full text-xs font-medium">
-                    {formatMonthLabel(m)}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex gap-3 pt-2">
-              <button onClick={onClose} className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-lg text-sm font-medium">Concluir</button>
-            </div>
+      <Dialog cor="gasto" title="Fatura importada" onClose={onClose}>
+        <div className="dialog-body">
+          <dl className="border-t border-line">
+            <Row label="Lançamentos" value={summary.transactions} />
+            {summary.bills > 0 && <Row label="Parcelas que ainda vão vencer" value={summary.bills} />}
+            {summary.failed > 0 && <Row label="Não entraram" value={summary.failed} due />}
+          </dl>
+          <p className="mt-3 text-ink-2">Foi pra {summary.months.map((m) => nomeDoMes(m)).join(', ')}.</p>
+          <div className="mt-5 flex justify-end">
+            <button type="button" onClick={onClose} className="btn btn-ink">Pronto</button>
           </div>
         </div>
-      </div>
+      </Dialog>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-      <div className="bg-gray-900 border border-gray-800 rounded-xl w-full max-w-md">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-800">
-          <h2 className="text-lg font-semibold text-white">Importar Arquivo</h2>
-          <button onClick={onClose} className="p-1 hover:bg-gray-800 rounded text-gray-400 hover:text-white"><X className="w-5 h-5" /></button>
-        </div>
-        <div className="p-5 space-y-4">
-          {!file ? (
-            <div
-              onDrop={handleDrop}
-              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-              onDragLeave={() => setDragOver(false)}
-              onClick={() => inputRef.current?.click()}
-              className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${dragOver ? 'border-emerald-400 bg-emerald-500/5' : 'border-gray-700 hover:border-gray-500'}`}
-            >
-              <UploadCloud className="w-10 h-10 text-gray-500 mx-auto mb-2" />
-              <p className="text-sm text-gray-400">Arraste um arquivo CSV (Nubank) ou PDF (Caixa) aqui</p>
-              <p className="text-xs text-gray-500 mt-1">ou clique para selecionar</p>
+    <Dialog cor="gasto" title="Importar fatura" onClose={onClose}>
+      <div className="dialog-body space-y-4">
+        {!file ? (
+          <button
+            type="button"
+            onDrop={handleDrop}
+            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+            onDragLeave={() => setDragOver(false)}
+            onClick={() => inputRef.current?.click()}
+            className={`w-full rounded-3xl border-2 border-dashed px-6 py-10 text-center ${dragOver ? 'border-ink bg-mark-soft' : 'border-edge bg-desk hover:bg-line'}`}
+          >
+            <span className="block font-semibold">Solta o arquivo aqui ou clica pra escolher</span>
+            <span className="mt-1 block text-ink-2">PDF da Caixa ou CSV do Nubank</span>
+          </button>
+        ) : (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3">
+            <div className="min-w-0">
+              <p className="truncate font-medium">{file.name}</p>
+              <p className="text-[15px] text-ink-2">{(file.size / 1024).toFixed(0)} KB</p>
             </div>
-          ) : (
-            <div className="flex items-center gap-3 bg-gray-800 rounded-lg px-4 py-3">
-              <FileText className="w-8 h-8 text-gray-400" />
-              <div className="flex-1">
-                <p className="text-sm text-white font-medium">{file.name}</p>
-                <p className="text-xs text-gray-500">{(file.size / 1024).toFixed(0)} KB</p>
-              </div>
-              <button onClick={() => { setFile(null); setPassword(''); }} className="text-gray-400 hover:text-red-400">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          )}
-          <input ref={inputRef} type="file" accept=".csv,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setPassword(''); } }} />
-
-          {file && file.name.toLowerCase().endsWith('.pdf') && (
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-1">Senha do PDF (se houver)</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Senha do PDF..."
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-              />
-            </div>
-          )}
-
-          {error && (
-            <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2 text-red-400 text-sm">
-              {error}
-            </div>
-          )}
-
-          <div className="flex gap-3">
-            <button onClick={onClose} className="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2.5 rounded-lg text-sm">Cancelar</button>
-            <button onClick={handleUpload} disabled={!file || uploading} className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-lg text-sm font-medium">{uploading ? 'Processando...' : 'Importar'}</button>
+            <button type="button" onClick={() => { setFile(null); setPassword(''); }} className="link text-[15px]">Trocar</button>
           </div>
+        )}
+        <input ref={inputRef} type="file" accept=".csv,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setPassword(''); } }} />
+
+        {file && file.name.toLowerCase().endsWith('.pdf') && (
+          <Field label="Senha do PDF, se tiver">
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="input" />
+          </Field>
+        )}
+
+        {error && <div className="note note-due">{error}</div>}
+
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="btn">Cancelar</button>
+          <button type="button" onClick={handleUpload} disabled={!file || uploading} className="btn btn-ink">{uploading ? 'Lendo o arquivo' : 'Importar'}</button>
         </div>
       </div>
+    </Dialog>
+  );
+}
+
+function Row({ label, value, due = false }: { label: string; value: number; due?: boolean }) {
+  return (
+    <div className="flex justify-between border-b border-line py-2">
+      <dt>{label}</dt>
+      <dd className={`money font-semibold ${due ? 'text-due' : ''}`}>{value}</dd>
     </div>
   );
 }

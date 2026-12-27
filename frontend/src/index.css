@@ -1,54 +1,909 @@
 @import "tailwindcss";
 
-/* ===== Mobile UX global ===== */
-
-/* Evita zoom automático do iOS ao focar inputs */
-@media (max-width: 767px) {
-  input, select, textarea {
-    font-size: 16px !important;
-  }
+/*
+ * Visual "Conversa" do IAsConta: gasto vira balão, e cada assunto tem a sua cor.
+ *
+ * A cor diz do que se trata, sempre a mesma em qualquer tela (atributo data-cor):
+ *   casa      grafite    saldo do banco, o mês e o ano
+ *   entrada   verde      o que entra: salário, contas a receber
+ *   gasto     coral      o que sai no dia a dia
+ *   conta     âmbar      conta e fatura, o que tem dia pra pagar
+ *   meta      violeta    o que estão juntando
+ *   guardado  petróleo   investimentos
+ *   conversa  pêssego    fala entre vocês e com o app
+ *   ajuste    cinza-azul configuração e ajuda
+ * Vermelho fica fora da lista: é só para o que atrasou ou vai apagar.
+ *
+ * Três alturas de contraste: fundo da página, bloco branco com faixa clara da cor
+ * e, no máximo uma vez por tela, o bloco cheio com o número que importa.
+ * Situação nunca aparece só pela cor. Todo texto fica acima de 4,5:1.
+ */
+@theme {
+  /* Em rem, como os outros, pra ordem das regras sair certa. */
+  --breakpoint-amplo: 93.75rem;
+  --breakpoint-largo: 106.25rem;
+  --font-sans: 'Gabarito', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --color-ink: #20242a;
+  --color-ink-2: #565c65;
+  --color-muted: #646a73;
+  --color-paper: #ffffff;
+  --color-desk: #f2edea;
+  --color-line: #e6deda;
+  --color-edge: #858282;
+  --color-band: #20242a;
+  --color-mark: #ffd9cc;
+  --color-mark-soft: #fff0ea;
+  --color-ela: #ffb59d;
+  --color-coral: #ff8a65;
+  --color-warn: #6b4600;
+  --color-warn-soft: #fdf0d0;
+  --color-warn-tag: #fde7b3;
+  --color-ok: #12583a;
+  --color-ok-soft: #dcf1e4;
+  --color-paid: #12583a;
+  --color-paid-soft: #dcf1e4;
+  --color-due: #a3152c;
+  --color-due-solid: #c3203a;
+  --color-due-soft: #fde3e6;
+  --radius-balao: 22px;
 }
 
-/* Touch targets confortáveis em mobile */
-@media (max-width: 767px) {
-  button, [role="button"], a {
+:root,
+[data-cor='ajuste'] { --c: #4a5261; --c-on: #ffffff; --c-soft: #d9dde6; --c-deep: #333a46; }
+[data-cor='casa'] { --c: #20242a; --c-on: #ffffff; --c-soft: #cfd5df; --c-deep: #20242a; }
+[data-cor='entrada'] { --c: #1b7a4d; --c-on: #ffffff; --c-soft: #bfe5cf; --c-deep: #12583a; }
+[data-cor='gasto'] { --c: #ff8a65; --c-on: #20242a; --c-barra: #e8663f; --c-soft: #ffcbb9; --c-deep: #8a2b0d; }
+[data-cor='conta'] { --c: #f6b93b; --c-on: #20242a; --c-soft: #fbdf9c; --c-deep: #6b4600; }
+[data-cor='meta'] { --c: #6d45b8; --c-on: #ffffff; --c-soft: #d9caf5; --c-deep: #51309a; }
+[data-cor='guardado'] { --c: #0d6e78; --c-on: #ffffff; --c-soft: #b8e0e4; --c-deep: #09545c; }
+[data-cor='conversa'] { --c: #ffb59d; --c-on: #20242a; --c-soft: #ffcbb9; --c-deep: #8a2b0d; }
+[data-cor='atraso'] { --c: #c3203a; --c-on: #ffffff; --c-soft: #fbccd2; --c-deep: #a3152c; }
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #c9bbb4 transparent;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-desk);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.45;
+    overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
   }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  input[type='checkbox'] {
+    accent-color: var(--color-ink);
+    width: 16px;
+    height: 16px;
+  }
 }
 
-/* Safe area (iPhone com notch/barra inferior) */
-.pb-safe {
+@layer components {
+  /* ── Títulos ── */
+  .h-page {
+    font-size: clamp(24px, 2.4vw, 29px);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.012em;
+  }
+  .h-sheet {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.005em;
+  }
+  /* Ícone na cor cheia do assunto: ajuda a achar o bloco antes de ler. */
+  .selo {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    background: var(--c);
+    color: var(--c-on);
+  }
+
+  /* ── Bloco: faixa na cor do assunto em cima, conteúdo no branco ── */
+  .sheet,
+  .card {
+    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+  }
+  .sheet-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 14px;
+    min-height: 50px;
+    padding: 9px 16px 9px 10px;
+    border-radius: 19px 19px 0 0;
+    background: var(--c-soft);
+    color: var(--c-deep);
+  }
+  .sheet-body {
+    padding: 16px;
+  }
+  .sheet-flush {
+    padding: 2px 16px 6px;
+  }
+  .card {
+    padding: 18px;
+  }
+  .strip {
+    padding: 10px 0;
+    border-top: 1px solid var(--color-line);
+  }
+  .dialog {
+    background: var(--color-paper);
+    border-radius: 24px;
+    box-shadow: 0 30px 80px -20px rgb(32 36 42 / 0.45);
+  }
+  .dialog-head {
+    border-radius: 24px 24px 0 0;
+    background: var(--c-soft);
+    color: var(--c-deep);
+  }
+  .dialog-body {
+    padding: 18px 24px 24px;
+  }
+
+  /* ── Colunas que se completam sozinhas, sem buraco embaixo do bloco mais curto ── */
+  .mosaico {
+    column-gap: 16px;
+  }
+  .mosaico > * {
+    break-inside: avoid;
+    margin-bottom: 16px;
+  }
+
+  /* ── Números do alto da tela. O principal é cheio, os outros são claros. ── */
+  .cells {
+    display: grid;
+    gap: 12px;
+  }
+  .cell {
+    min-width: 0;
+    padding: 13px 16px 14px;
+    border-radius: 18px;
+    background: var(--c-soft);
+    color: var(--c-deep);
+  }
+  /* O bloco é a régua do que vai dentro: o número encolhe e a tabela troca colunas por linhas. */
+  .cells > .cell,
+  .cell-forte,
+  .sheet-flush {
+    container-type: inline-size;
+  }
+  .cell-forte {
+    background: var(--c);
+    color: var(--c-on);
+  }
+  .cell-label {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .cell-hint {
+    margin-top: 4px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  /* ── Dinheiro ── */
+  .money {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .figure {
+    font-weight: 700;
+    font-size: min(14cqi, clamp(21px, 1.75vw, 27px));
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+  .figure-lg {
+    font-size: min(15cqi, clamp(30px, 2.7vw, 40px));
+    line-height: 1.05;
+  }
+
+  /* ── Botões ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 9px 20px;
+    border: 1.5px solid var(--color-edge);
+    border-radius: 99px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--color-desk);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+  }
+  .btn-ink {
+    border-color: var(--color-band);
+    background: var(--color-band);
+    color: #fff;
+  }
+  .btn-ink:hover:not(:disabled) {
+    background: #383e47;
+  }
+  .btn-ela {
+    border-color: var(--color-ela);
+    background: var(--color-ela);
+  }
+  .btn-ela:hover:not(:disabled) {
+    background: #ffa488;
+  }
+  .btn-due {
+    border-color: var(--color-due-solid);
+    color: var(--color-due);
+  }
+  .btn-due:hover:not(:disabled) {
+    background: var(--color-due-soft);
+  }
+  .btn-due-solid {
+    border-color: var(--color-due-solid);
+    background: var(--color-due-solid);
+    color: #fff;
+  }
+  .btn-due-solid:hover:not(:disabled) {
+    background: #a01a30;
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 6px 15px;
+    font-size: 15px;
+  }
+  .icon-btn {
+    display: inline-flex;
+    vertical-align: middle;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 99px;
+    color: var(--color-ink-2);
+  }
+  .icon-btn:hover {
+    background: var(--color-desk);
+    color: var(--color-ink);
+  }
+  .icon-btn-due:hover {
+    background: var(--color-due-soft);
+    color: var(--color-due);
+  }
+  .link {
+    color: var(--color-ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--color-coral);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+  .link:hover {
+    text-decoration-color: var(--color-ink);
+  }
+
+  /* ── Formulário ── */
+  .label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .input {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 16px;
+    border: 1.3px solid var(--color-edge);
+    border-radius: 16px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 16px;
+  }
+  select.input {
+    appearance: none;
+    padding-right: 38px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f656e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 13px center;
+    background-size: 17px;
+    background-repeat: no-repeat;
+  }
+  .input::placeholder {
+    color: var(--color-muted);
+  }
+  .input:focus {
+    border-color: var(--color-ink);
+    outline: 1.5px solid var(--color-ink);
+    outline-offset: -1px;
+  }
+  .help {
+    margin-top: 6px;
+    font-size: 14px;
+    color: var(--color-ink-2);
+  }
+
+  /* ── Abas: filtros curtos e escolhas de dois ou três ── */
+  .seg {
+    display: inline-flex;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 4px;
+    border-radius: 99px;
+    background: #e6deda;
+  }
+  .seg > * {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 16px;
+    border-radius: 99px;
+    font-size: 15px;
+    font-weight: 500;
+    color: #4a4f57;
+    white-space: nowrap;
+  }
+  .seg > *:hover {
+    color: var(--color-ink);
+  }
+  .seg > .on {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  /* ── Avisos ── */
+  .note {
+    border-radius: 16px;
+    background: var(--color-desk);
+    padding: 12px 16px;
+  }
+  .note-mark {
+    background: var(--color-warn-soft);
+    color: var(--color-warn);
+  }
+  .note-mark .btn {
+    color: var(--color-ink);
+  }
+  .note-mark .btn-ink {
+    color: #fff;
+  }
+  .note-paid {
+    background: var(--color-ok-soft);
+    color: var(--color-ok);
+  }
+  .note-due {
+    background: var(--color-due-soft);
+    color: var(--color-due);
+  }
+
+  /* ── Situação ── */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    gap: 6px;
+    min-height: 28px;
+    padding: 2px 12px;
+    border-radius: 99px;
+    background: var(--color-ok-soft);
+    color: var(--color-ok);
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tag-due {
+    background: var(--color-due-solid);
+    color: #fff;
+  }
+  .tag-mark {
+    background: var(--color-warn-tag);
+    color: var(--color-warn);
+  }
+
+  /* ── Quem ── */
+  .quem {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 99px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .quem-ele {
+    background: var(--color-band);
+    color: #fff;
+  }
+  .quem-ela {
+    background: var(--color-ela);
+    color: var(--color-ink);
+  }
+  .quem-casa {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 1.6px var(--color-ink);
+  }
+
+  /* A conversa some aos poucos embaixo do calendário, em vez de ser cortada. */
+  .esmaece {
+    mask-image: linear-gradient(to bottom, transparent, #000 14px);
+  }
+
+  /* ── Balões ── */
+  .balao {
+    max-width: min(100%, 26rem);
+    padding: 12px 18px;
+    border-radius: var(--radius-balao);
+    overflow-wrap: anywhere;
+  }
+  .balao-ele {
+    background: var(--color-band);
+    color: #fff;
+  }
+  .balao-ela {
+    background: #ffc7b3;
+    color: var(--color-ink);
+  }
+  .balao-casa,
+  .balao-app {
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 1.4px #ecd9d1;
+  }
+  .balao-esq {
+    border-bottom-left-radius: 6px;
+  }
+  .balao-dir {
+    border-bottom-right-radius: 6px;
+  }
+  .compor {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 54px;
+    padding: 5px 6px 5px 22px;
+    border-radius: 99px;
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 1.4px var(--color-edge);
+  }
+  .compor:focus-within {
+    box-shadow: inset 0 0 0 2px var(--color-ink);
+  }
+  .compor input {
+    min-width: 0;
+    flex: 1;
+    background: transparent;
+    font-size: 16px;
+    outline: none;
+  }
+  .compor input::placeholder {
+    color: var(--color-ink-2);
+  }
+  .enviar {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 99px;
+    background: var(--color-band);
+    color: #fff;
+  }
+  .enviar:disabled {
+    background: #6d737c;
+  }
+
+  /* ── Calendário das contas: a cor é de quem é, o vermelho é de quem atrasou ── */
+  .dia-ela { --d: #e0532b; --d-soft: #ffc7b3; --d-deep: #8a2b0d; }
+  .dia-ele { --d: #20242a; --d-soft: #20242a; --d-deep: #ffffff; }
+  .dia-casa { --d: #a86f00; --d-soft: #fbdf9c; --d-deep: #6b4600; }
+  .dia-paga { --d: #1b7a4d; --d-soft: #bfe5cf; --d-deep: #12583a; }
+  .dia-atrasada { --d: #ffffff; --d-soft: #c3203a; --d-deep: #ffffff; }
+  .dia-ponto {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 9px;
+    height: 9px;
+    border-radius: 99px;
+    background: var(--d);
+  }
+  /* Outra forma, além da cor: a atrasada é um losango. */
+  .dia-ponto.dia-atrasada {
+    border-radius: 2px;
+    transform: rotate(45deg);
+    background: #c3203a;
+  }
+  .dia-conta {
+    display: block;
+    overflow: hidden;
+    padding: 5px 7px;
+    border-radius: 8px;
+    background: var(--d-soft);
+    color: var(--d-deep);
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .dia-curta {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    padding: 2px 5px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .semana {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .semana-dia {
+    min-width: 0;
+    padding: 7px;
+    border-radius: 12px;
+    background: #faf6f3;
+  }
+  .semana-hoje {
+    background: var(--c-soft);
+    box-shadow: inset 0 0 0 2px var(--c);
+  }
+  .mes {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .mes-dia {
+    display: flex;
+    min-width: 0;
+    min-height: 62px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    padding: 4px;
+    border-radius: 12px;
+    background: #faf6f3;
+    text-align: left;
+  }
+  .mes-dia:disabled {
+    cursor: default;
+    color: var(--color-ink-2);
+  }
+  .mes-numero {
+    align-self: flex-start;
+    min-width: 24px;
+    padding: 1px 5px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .mes-hoje .mes-numero {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .mes-tem:hover,
+  .mes-escolhido {
+    box-shadow: inset 0 0 0 2px var(--c);
+  }
+  .mes-nomes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .mes-pontos {
+    display: none;
+    justify-content: center;
+    gap: 3px;
+  }
+  .calendario {
+    container-type: inline-size;
+  }
+  /* Sem largura pro nome, o dia mostra bolinhas e a lista embaixo diz o resto. */
+  @container (max-width: 560px) {
+    .mes-dia {
+      min-height: 40px;
+      align-items: center;
+      padding: 3px 0;
+      background: transparent;
+    }
+    .mes-tem {
+      background: #faf6f3;
+    }
+    .mes-numero {
+      align-self: center;
+    }
+    .mes-nomes {
+      display: none;
+    }
+    .mes-pontos {
+      display: flex;
+    }
+  }
+
+  /* ── Tabela ── */
+  .ledger {
+    width: 100%;
+  }
+  .ledger th {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--color-line);
+    color: var(--color-ink-2);
+    font-size: 15px;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .ledger td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: middle;
+  }
+  .ledger th:first-child,
+  .ledger td:first-child {
+    padding-left: 2px;
+  }
+  .ledger th:last-child,
+  .ledger td:last-child {
+    padding-right: 2px;
+  }
+  .ledger tbody tr:hover {
+    background: #faf7f5;
+  }
+  .ledger tfoot td {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    border-bottom: 0;
+    font-weight: 700;
+  }
+  .ledger tbody:last-child tr:last-child td {
+    border-bottom: 0;
+  }
+  /* Os botões da linha nunca encostam no valor. */
+  .ledger td:last-child:not(:first-child) {
+    padding-left: 18px;
+  }
+  .ledger .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* ── Menu ── */
+  .rail-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    width: 74px;
+    padding: 10px 0 9px;
+    border-radius: 18px;
+    color: #d5d7db;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+  .rail-link:hover {
+    background: #363b43;
+    color: #fff;
+  }
+  .rail-link-on,
+  .rail-link-on:hover {
+    background: var(--c);
+    color: var(--c-on);
+    font-weight: 700;
+  }
+  .rail-link-on[data-cor='casa'],
+  .rail-link-on[data-cor='ajuste'] {
+    background: #fff;
+    color: var(--color-ink);
+  }
+  .tab-link {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 0 5px;
+    color: var(--color-ink-2);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+  .tab-link svg {
+    box-sizing: content-box;
+    padding: 3px 14px;
+    border-radius: 99px;
+  }
+  .tab-link-on {
+    color: var(--color-ink);
+    font-weight: 700;
+  }
+  .tab-link-on svg {
+    background: var(--c);
+    color: var(--c-on);
+  }
+}
+
+/* No celular os campos precisam de 16px para o iOS não dar zoom ao focar. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  .ledger th,
+  .ledger td {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+  .dialog-body {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .sheet-body {
+    padding: 14px;
+  }
+  .sheet-flush {
+    padding: 2px 10px 6px;
+  }
+  .cell {
+    padding: 11px 13px 12px;
+  }
+  .semana {
+    gap: 3px;
+  }
+  .semana-dia {
+    padding: 5px 2px;
+  }
+}
+
+/* Celular baixo: a conversa precisa do espaço, e a atrasada já aparece nela com os botões. */
+@media (max-height: 740px) and (max-width: 767px) {
+  .semana-lista {
+    display: none;
+  }
+}
+
+/* No dedo, o alvo tem pelo menos 44px, mesmo quando o desenho é menor. */
+@media (pointer: coarse) {
+  .btn-sm,
+  .seg > * {
+    min-height: 44px;
+  }
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+  .ledger input[type='checkbox'] {
+    position: relative;
+  }
+  .ledger input[type='checkbox']::before,
+  .ledger .link::before {
+    content: '';
+    position: absolute;
+    inset: -11px -9px;
+  }
+  .ledger .link {
+    position: relative;
+  }
+}
+
+/* Tabela de muitos valores em celular estreito: aperta o espaço antes de sair do bloco. */
+@container (max-width: 350px) {
+  .ledger-justa th,
+  .ledger-justa td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+}
+@container (max-width: 325px) {
+  .ledger-justa th,
+  .ledger-justa td {
+    padding-left: 3px;
+    padding-right: 3px;
+    font-size: 14px;
+  }
+}
+@container (max-width: 290px) {
+  .ledger-justa th,
+  .ledger-justa td {
+    padding-left: 2px;
+    padding-right: 2px;
+    font-size: 12.5px;
+  }
+}
+
+/* Instalado na tela de início não tem barra do navegador: respeita o recorte da câmera. */
+.pt-topo {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.pb-base {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-.mb-safe {
-  margin-bottom: env(safe-area-inset-bottom, 0px);
+.px-lados {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* Botão de chat flutuante: não cobrir conteúdo em mobile */
-@media (max-width: 767px) {
-  .chatbot-fab {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px) !important;
-    right: 12px !important;
+/* Blocos irmãos: um embaixo do outro, e lado a lado quando a tela dá conta. */
+/* O calendário fica sempre depois da lista. */
+.duplo-lado {
+  order: 2;
+}
+.lado-a-lado,
+.duplo {
+  display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+@media (min-width: 1024px) {
+  .mosaico {
+    columns: 2;
   }
-  .chatbot-panel {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    max-height: 100% !important;
-    border-radius: 0 !important;
+}
+@media (min-width: 106.25rem) {
+  .mosaico {
+    columns: 3;
+  }
+  .lado-a-lado {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lado-maior {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+  /* Lista à esquerda, calendário à direita. Em tela menor ele desce. */
+  .duplo {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+}
+@media (min-width: 2400px) {
+  .mosaico-4 {
+    columns: 4;
   }
 }
 
-/* Scroll suave */
-html {
-  -webkit-text-size-adjust: 100%;
-}
-
-/* Garante legibilidade dos <option> nos dropdowns nativos (fundo escuro +
-   texto branco). Sem isso, em alguns navegadores o option herda o fundo
-   claro do select e o texto branco fica invisível. */
-select option {
-  background-color: #1f2937; /* gray-800 */
-  color: #ffffff;
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

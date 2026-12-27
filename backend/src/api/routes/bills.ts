@@ -1,11 +1,10 @@
 import { Router, Request, Response } from "express";
 import { z } from "zod";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { botAuthMiddleware } from "../middleware/botAuth.js";
 
 const router = Router();
-const prisma = new PrismaClient();
 
 const createBillSchema = z.object({
   name: z.string().min(1),

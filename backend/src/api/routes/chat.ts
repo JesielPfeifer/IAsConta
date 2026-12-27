@@ -1,12 +1,14 @@
 import { Router, Request, Response } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import dayjs from "dayjs";
 import { authMiddleware } from "../middleware/auth.js";
 import { getSetting } from "../services/settings.js";
 import { logger } from "../../lib/logger.js";
+import { brl } from "../../lib/money.js";
+import { contaRepetida, lerLancamento, separarOutroGasto } from "../../lib/lancamento.js";
+import { findOrCreateCategory } from "./transactions.js";
 
 const router = Router();
-const prisma = new PrismaClient();
 
 router.use(authMiddleware);
 
@@ -80,20 +82,20 @@ async function computeMonthBlock(userId: string, start: Date, end: Date, label: 
   const totalSalary = salaryData.husbandSalary + salaryData.wifeSalary;
 
   const txList = transactions.slice(0, 10).map(t =>
-    `- ${t.date.toISOString().slice(0, 10)} | ${t.type === "INCOME" ? "+" : "-"}R$${t.amount.toFixed(2)} | ${t.description} | ${t.category?.name || "sem categoria"}`
+    `- ${t.date.toISOString().slice(0, 10)} | ${t.type === "INCOME" ? "+" : "-"}${brl(t.amount)} | ${t.description} | ${t.category?.name || "sem categoria"}`
   ).join("\n");
 
   return `${label}:
 
-Salario ${salaryData.husbandName}: R$${salaryData.husbandSalary.toFixed(2)}
-Salario ${salaryData.wifeName}: R$${salaryData.wifeSalary.toFixed(2)}
-Salario total do casal: R$${totalSalary.toFixed(2)}
+Salario ${salaryData.husbandName}: ${brl(salaryData.husbandSalary)}
+Salario ${salaryData.wifeName}: ${brl(salaryData.wifeSalary)}
+Salario total do casal: ${brl(totalSalary)}
 
-Saldo: R$${balance.toFixed(2)}
-Receitas totais: R$${totalIncome.toFixed(2)}
-Despesas totais: R$${totalExpense.toFixed(2)}
-Gastos ${salaryData.husbandName}: R$${husbandExpense.toFixed(2)}
-Gastos ${salaryData.wifeName}: R$${wifeExpense.toFixed(2)}
+Saldo: ${brl(balance)}
+Receitas totais: ${brl(totalIncome)}
+Despesas totais: ${brl(totalExpense)}
+Gastos ${salaryData.husbandName}: ${brl(husbandExpense)}
+Gastos ${salaryData.wifeName}: ${brl(wifeExpense)}
 
 Ultimas transacoes:\n${txList || "Nenhuma"}`;
 }
@@ -113,17 +115,16 @@ async function buildFinancialContext(userId: string): Promise<string> {
 function answerDirectly(message: string, ctx: string): string | null {
   const msg = message.toLowerCase();
 
-  const husbandSalary = ctx.match(/Salario (.+?): R\$([\d.]+)/);
-  const secondSalary = [...ctx.matchAll(/Salario (.+?): R\$([\d.]+)/g)];
-  const totalSalary = ctx.match(/Salario total do casal: R\$([\d.]+)/);
-  const saldo = ctx.match(/Saldo: R\$([\d.-]+)/);
-  const receitas = ctx.match(/Receitas totais: R\$([\d.]+)/);
-  const despesas = ctx.match(/Despesas totais: R\$([\d.]+)/);
-  const gastosA = ctx.match(/Gastos (.+?): R\$([\d.]+)/);
-  const allGastos = [...ctx.matchAll(/Gastos (.+?): R\$([\d.]+)/g)];
+  // O valor já vem formatado do contexto ("R$ 10.690,00"), então é só repetir.
+  const secondSalary = [...ctx.matchAll(/Salario (.+?): (-?R\$ [\d.,]+)/g)];
+  const totalSalary = ctx.match(/Salario total do casal: (-?R\$ [\d.,]+)/);
+  const saldo = ctx.match(/Saldo: (-?R\$ [\d.,]+)/);
+  const receitas = ctx.match(/Receitas totais: (-?R\$ [\d.,]+)/);
+  const despesas = ctx.match(/Despesas totais: (-?R\$ [\d.,]+)/);
+  const allGastos = [...ctx.matchAll(/Gastos (.+?): (-?R\$ [\d.,]+)/g)];
 
   if (/salario.*(casal|total|soma|juntos|familia)/i.test(msg)) {
-    return totalSalary ? `O salario total do casal e de R$${totalSalary[1]}.` : null;
+    return totalSalary ? `O salário total do casal é de ${totalSalary[1]}.` : null;
   }
 
   if (/salario|salário/.test(msg) && secondSalary.length >= 2) {
@@ -133,34 +134,123 @@ function answerDirectly(message: string, ctx: string): string | null {
     const val2 = secondSalary[1][2];
     if (/marido|esposo|homem/.test(msg)) {
       const idx = name1.toLowerCase().includes("marido") || name1.toLowerCase().includes("jesi") ? 0 : 1;
-      return `O salario do ${secondSalary[idx][1]} e de R$${secondSalary[idx][2]}.`;
+      return `O salário do ${secondSalary[idx][1]} é de ${secondSalary[idx][2]}.`;
     }
     if (/esposa|mulher|duda/.test(msg)) {
       const idx = name1.toLowerCase().includes("marido") || name1.toLowerCase().includes("jesi") ? 1 : 0;
-      return `O salario da ${secondSalary[idx][1]} e de R$${secondSalary[idx][2]}.`;
+      return `O salário da ${secondSalary[idx][1]} é de ${secondSalary[idx][2]}.`;
     }
-    return `${secondSalary[0][1]}: R$${secondSalary[0][2]}, ${secondSalary[1][1]}: R$${secondSalary[1][2]}. Total: R$${totalSalary?.[1] || '0'}.`;
+    return `${secondSalary[0][1]}: ${secondSalary[0][2]}, ${secondSalary[1][1]}: ${secondSalary[1][2]}. Total: ${totalSalary?.[1] || 'R$ 0,00'}.`;
   }
 
   if (/saldo/.test(msg)) {
-    return saldo ? `Seu saldo atual e de R$${saldo[1]}.` : null;
+    return saldo ? `O saldo do mês tá em ${saldo[1]}.` : null;
   }
   if (/receita|ganho|renda/.test(msg)) {
-    return receitas ? `Suas receitas do mes totalizam R$${receitas[1]}.` : null;
+    return receitas ? `Entrou ${receitas[1]} neste mês.` : null;
   }
   if (/despesa|gasto|custo/.test(msg) && !/marido|esposa|gastos/.test(msg)) {
-    return despesas ? `Suas despesas do mes totalizam R$${despesas[1]}.` : null;
+    return despesas ? `Saiu ${despesas[1]} neste mês.` : null;
   }
   if (/gasto.*marido|marido.*gasto|esposo|jesi/.test(msg)) {
     const found = allGastos.find(g => g[1].toLowerCase().includes("marido") || g[1].toLowerCase().includes("jesi"));
-    return found ? `Os gastos do ${found[1]} neste mes somam R$${found[2]}.` : null;
+    return found ? `Os gastos do ${found[1]} neste mês somam ${found[2]}.` : null;
   }
   if (/gasto.*esposa|esposa.*gasto|mulher|duda/.test(msg)) {
     const found = allGastos.find(g => g[1].toLowerCase().includes("esposa") || g[1].toLowerCase().includes("duda"));
-    return found ? `Os gastos da ${found[1]} neste mes somam R$${found[2]}.` : null;
+    return found ? `Os gastos da ${found[1]} neste mês somam ${found[2]}.` : null;
   }
 
   return null;
+}
+
+const TAMANHO_MAXIMO = 2000;
+
+const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const primeiroNome = (s?: string | null) => semAcento((s || "").trim().split(/\s+/)[0] || "");
+
+/** Data de hoje no Brasil ("YYYY-MM-DD"): o servidor roda em UTC e vira o dia às 21h. */
+const hojeNoBrasil = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+
+function quandoFoi(data: string, hoje: string): string {
+  if (data === hoje) return "";
+  const [ano, mes, dia] = data.split("-");
+  return `, dia ${dia}/${mes}${ano === hoje.slice(0, 4) ? "" : `/${ano}`}`;
+}
+
+/**
+ * "gastei 50 no mercado" vira lançamento na hora, sem passar pela IA.
+ * Devolve null quando a mensagem é pergunta ou conversa.
+ */
+async function anotar(user: { id: string; name: string }, mensagem: string): Promise<{ reply: string; created: boolean } | null> {
+  const hoje = hojeNoBrasil();
+  const { mensagem: frase, outroGasto } = separarOutroGasto(mensagem);
+  const leitura = lerLancamento(frase, hoje);
+  if (!leitura) return null;
+  if (!leitura.ok) {
+    return {
+      created: false,
+      reply: leitura.motivo === "parcelado"
+        ? "Compra parcelada eu ainda não anoto por aqui. Abre Gastos, clica em Novo gasto e põe o número de parcelas."
+        : "Não entendi qual é o valor, então não anotei nada. Manda um gasto por vez, tipo “gastei 50 no mercado”.",
+    };
+  }
+  const l = leitura.lancamento;
+
+  // Conta que já está na lista não pode entrar de novo como gasto: somaria duas vezes.
+  if (l.tipo === "EXPENSE" && !outroGasto) {
+    const [ano, mes] = hoje.split("-").map(Number);
+    const contas = await prisma.bill.findMany({
+      where: {
+        userId: user.id,
+        OR: [
+          { isPaid: false, dueDate: { lt: new Date(Date.UTC(ano, mes + 1, 1)) } },
+          // Paga conta só a deste mês: a de meses atrás não pode barrar um gasto novo.
+          { isPaid: true, dueDate: { gte: new Date(Date.UTC(ano, mes - 1, 1)), lt: new Date(Date.UTC(ano, mes, 1)) } },
+        ],
+      },
+      orderBy: { dueDate: "asc" },
+    });
+    const repetida = contaRepetida(frase, l.valor, contas.filter((c) => !c.isPaid)) ?? contaRepetida(frase, l.valor, contas.filter((c) => c.isPaid));
+    if (repetida) {
+      const { conta, certeza } = repetida;
+      if (conta.isPaid) {
+        return {
+          created: false,
+          reply: `${conta.name}, de ${brl(conta.amount)}, já tá paga em Contas neste mês, então não anotei de novo. Se foi outro gasto, manda com “outro gasto” no fim.`,
+        };
+      }
+      return {
+        created: false,
+        reply: certeza
+          ? `${conta.name} já tá em Contas, com ${brl(conta.amount)} em aberto. Marca “Paguei” lá, que assim não soma duas vezes.`
+          : `Isso é a conta ${conta.name}, de ${brl(conta.amount)}? Se for, marca “Paguei” em Contas. Se não for, manda de novo com “outro gasto” no fim que eu anoto.`,
+      };
+    }
+  }
+
+  const settings = await prisma.userSettings.findUnique({ where: { userId: user.id }, select: { husbandName: true, wifeName: true } });
+  const eu = primeiroNome(user.name);
+  const souEla = Boolean(eu) && primeiroNome(settings?.wifeName) === eu && primeiroNome(settings?.husbandName) !== eu;
+  await prisma.transaction.create({
+    data: {
+      amount: l.valor,
+      type: l.tipo,
+      description: l.descricao,
+      categoryId: l.categoria ? await findOrCreateCategory(l.categoria, user.id) : null,
+      date: new Date(`${l.data}T12:00:00.000Z`),
+      person: l.dosDois ? "COUPLE" : souEla ? "WIFE" : "HUSBAND",
+      isShared: l.daCasa,
+      paymentMethod: l.metodo,
+      source: "MANUAL",
+      userId: user.id,
+    },
+  });
+  const dono = l.dosDois ? "dos dois" : "no teu nome";
+  return {
+    created: true,
+    reply: `${l.tipo === "INCOME" ? "Entrada anotada" : "Anotei"}: ${l.descricao}, ${brl(l.valor)}${quandoFoi(l.data, hoje)}, ${dono}${l.categoria ? `, em ${l.categoria}` : ""}.`,
+  };
 }
 
 router.post("/", async (req: Request, res: Response) => {
@@ -171,8 +261,19 @@ router.post("/", async (req: Request, res: Response) => {
       history?: { role: string; content: string }[];
     };
 
-    if (!message || !message.trim()) {
+    if (typeof message !== "string" || !message.trim()) {
       res.status(400).json({ error: "Mensagem vazia" });
+      return;
+    }
+
+    if (message.length > TAMANHO_MAXIMO) {
+      res.status(400).json({ error: "Essa mensagem ficou grande demais. Manda em partes." });
+      return;
+    }
+
+    const anotado = await anotar(user, message);
+    if (anotado) {
+      res.json(anotado);
       return;
     }
 
@@ -193,8 +294,8 @@ REGRAS CRITICAS:
 - RESPONDA SOMENTE com dados do contexto abaixo
 - Se nao tiver o dado, diga "Nao tenho essa informacao"
 - Nunca invente valores, datas ou nomes
-- Formate valores como R$X.XXX,XX
-- Responda sempre em portugues, de forma natural e conversacional
+- Formate valores como R$ 1.500,00
+- Responda em portugues do dia a dia, curto, tratando a pessoa por "tu" do jeito falado ("tu gastou", "tu tem"), sem emoji e sem markdown
 
 ${ctx}`;
 
@@ -238,8 +339,8 @@ ${ctx}`;
 
     res.json({
       reply:
-        "Assistente com IA nao configurado. Para perguntas em linguagem livre, configure a chave GROQ_API_KEY. " +
-        "Por enquanto consigo responder apenas: saldo, salario e gastos do mes atual.",
+        "Pra perguntar de tudo, falta pôr a chave da Groq em Configuração. " +
+        "Por enquanto eu respondo saldo, salário e gastos do mês, e anoto o que tu mandar, tipo “gastei 50 no mercado”.",
     });
   } catch (err) {
     logger.error("[chat] error:", err);
