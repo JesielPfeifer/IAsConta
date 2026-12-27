@@ -2,14 +2,14 @@ import dayjs from 'dayjs';
 import { logger } from '../../lib/logger.js';
 import { Router, Request, Response } from "express";
 import { z } from "zod";
-import { PrismaClient, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { botAuthMiddleware } from "../middleware/botAuth.js";
 import { donoDosDados } from "../../lib/casal.js";
 import multer from "multer";
 
 const router = Router();
-const prisma = new PrismaClient();
 const upload = multer({ storage: multer.memoryStorage() });
 
 const createTransactionSchema = z.object({

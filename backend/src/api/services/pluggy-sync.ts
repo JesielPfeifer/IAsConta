@@ -17,7 +17,7 @@ import { logger } from '../../lib/logger.js';
  *    with no bill yet (PENDING, open bill) count as regular expenses.
  *  - Dedupe by externalId (Pluggy transaction/bill id).
  */
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import { autoCategorize } from "../../parsers/categories.js";
 import {
   createPluggyClient,
@@ -32,7 +32,6 @@ import {
   type PluggyBill,
 } from "./pluggy.js";
 
-const prisma = new PrismaClient();
 
 /** Resolves the Pluggy credentials for a user (own settings -> global env). */
 export async function resolveCredentialsForUser(

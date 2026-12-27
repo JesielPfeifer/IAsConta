@@ -1,6 +1,6 @@
 import { callApi } from '../client.js';
 import { chatWithGroq } from './groq.js';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma.js';
 import { brl } from '../../lib/money.js';
 
 export interface CommandResult {
@@ -38,7 +38,6 @@ export async function handleFinancialCommand(
     };
   }
 
-  const prisma = new PrismaClient();
 
   // --- SALDO / RESUMO ---
   if (/^(saldo|resumo|balanco|balanço|extrato)$/i.test(lower) ||
