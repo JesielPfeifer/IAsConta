@@ -1,11 +1,10 @@
 import { Router, Request, Response } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import { botAuthMiddleware } from "../middleware/botAuth.js";
 import { donoDosDados } from "../../lib/casal.js";
 import { filterInternalTransfers, isCountableTx } from "./dashboard.js";
 
 const router = Router();
-const prisma = new PrismaClient();
 
 router.use(botAuthMiddleware);
 

@@ -1,11 +1,10 @@
 import { logger } from '../../lib/logger.js';
 import { Router, Request, Response } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { brl } from "../../lib/money.js";
 
 const router = Router();
-const prisma = new PrismaClient();
 
 router.use(authMiddleware);
 

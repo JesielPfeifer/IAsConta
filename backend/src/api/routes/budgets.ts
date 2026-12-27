@@ -1,10 +1,9 @@
 import { Router, Request, Response } from "express";
 import { z } from "zod";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import { authMiddleware } from "../middleware/auth.js";
 
 const router = Router();
-const prisma = new PrismaClient();
 
 const createBudgetSchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/, "Formato: YYYY-MM"),

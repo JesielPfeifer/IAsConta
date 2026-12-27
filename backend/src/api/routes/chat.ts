@@ -1,5 +1,5 @@
 import { Router, Request, Response } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import dayjs from "dayjs";
 import { authMiddleware } from "../middleware/auth.js";
 import { getSetting } from "../services/settings.js";
@@ -9,7 +9,6 @@ import { contaRepetida, lerLancamento, separarOutroGasto } from "../../lib/lanca
 import { findOrCreateCategory } from "./transactions.js";
 
 const router = Router();
-const prisma = new PrismaClient();
 
 router.use(authMiddleware);
 
