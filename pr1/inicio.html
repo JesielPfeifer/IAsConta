@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>IAsConta: e as conta?</title>
+<link rel="icon" type="image/svg+xml" href="icones/icone.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IAsConta">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="Gastos, contas a pagar, salários e metas do casal, em forma de conversa. Importa do banco pelo Open Finance e aceita lançamento pelo WhatsApp.">
+<meta name="theme-color" content="#ffb59d">
+<meta property="og:title" content="IAsConta: e as conta?">
+<meta property="og:description" content="Falar de dinheiro sem ter que marcar conversa.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://iasconta.jesielpfeifer.com/icones/icone-512.png">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap">
+<style>
+:root{--ink:#20242a;--ink2:#565c65;--line:#e6deda;--desk:#f2edea;--ela:#ffb59d;--mark:#ffc7b3;--soft:#fff0ea;--coral:#ff8a65;--warn:#8a2b0d;--due:#c3203a}
+*{box-sizing:border-box;margin:0;min-width:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{background:var(--desk);color:var(--ink);font:18px/1.5 Gabarito,'Avenir Next','Segoe UI',system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:8px}
+.w{max-width:1300px;margin:auto;padding:0 clamp(24px,5vw,72px)}
+h1,h2,h3{font-weight:700;letter-spacing:-.018em;text-wrap:balance}
+h1{font-size:clamp(42px,5.2vw,72px);line-height:1.08}
+h2{font-size:clamp(32px,3.6vw,48px);line-height:1.12}
+h3{font-size:24px;line-height:1.25}
+.sub{color:var(--ink2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:60px;padding:0 28px;border-radius:99px;background:var(--ink);color:#fff;font-weight:650;font-size:19px}
+.btn:hover{background:#383e47}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+nav.w{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-top:16px;padding-bottom:16px}
+nav b{display:flex;align-items:center;gap:11px;font-size:27px;letter-spacing:-.015em}
+nav b img{width:50px;height:50px;border-radius:14px}
+nav span{display:flex;align-items:center;gap:clamp(18px,3vw,40px)}
+nav a{white-space:nowrap}
+nav span a:last-child{font-weight:650}
+
+.topo{position:relative;margin:0 clamp(10px,1.7vw,24px);border-radius:clamp(30px,3.4vw,48px);background:var(--ela)}
+.topo .w{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:40px;align-items:center}
+.topo .lead{margin:28px 0 36px;max-width:27ch;font-size:23px;line-height:1.4}
+.dupla{display:block;width:clamp(150px,15vw,210px);height:auto;margin-bottom:22px}
+
+.fone{margin:64px 0 -118px;border:9px solid #17191c;border-radius:58px;background:var(--soft);box-shadow:0 46px 90px -26px rgb(32 36 42/.38);font-size:16px;overflow:hidden}
+.fone header{padding:34px 20px 10px;background:var(--ela);text-align:center;font-size:20px;font-weight:700;line-height:1.3;position:relative}
+.fone header::before{content:'';position:absolute;top:10px;left:50%;width:104px;height:26px;margin-left:-52px;border-radius:20px;background:#17191c}
+.fone header small{display:block;padding-top:0;font-size:15.5px;font-weight:500;color:var(--ink)}
+.fone header div{padding-top:14px}
+.saldo{display:flex;align-items:flex-end;justify-content:space-between;padding:9px 20px 11px;background:var(--ink);color:#fff;line-height:1.25}
+.saldo small{display:block;font-size:13px;color:#d5d7db}
+.saldo b{font-size:23px}.saldo b+b,.saldo div+div b{font-size:16px}
+.saldo div+div{text-align:right}
+.sem{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:12px 14px 0;padding:10px;border-radius:18px;background:#fff;text-align:center;font-size:13px;line-height:1.3}
+.sem span{display:block;padding:4px 0 6px;border-radius:9px;background:#faf6f3}
+.sem b{display:block;font-size:16px}
+.sem i{display:block;width:7px;height:7px;margin:2px auto 0;border-radius:9px}
+.sem .h{background:#fbdf9c}
+.falas{display:grid;gap:10px;padding:14px 14px 18px}
+.f{display:flex;align-items:flex-end;gap:9px}
+.f>i{flex:none;width:30px;height:30px;border-radius:50%;background:var(--ela);font:650 14px/30px Gabarito,sans-serif;text-align:center}
+.f p{flex:1;max-width:300px;padding:14px 18px 15px;border-radius:22px 22px 22px 6px;background:var(--mark)}
+.f p b{display:block;font-weight:650}
+.f p span{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--warn)}
+.f p em{font:700 16px/1.45 Gabarito,sans-serif;color:var(--ink)}
+.f.c{flex-direction:row-reverse}
+.f.c>i{background:var(--ink);color:#fff}
+.f.c p{border-radius:22px 22px 6px 22px;background:var(--ink);color:#fff}
+.f.c p span{color:#c9cdd3}
+.f.c p em{color:#fff}
+.app{margin:6px 39px 0;padding:20px;border:2px solid var(--due);border-radius:24px 24px 24px 6px;background:#fff}
+.app b{font-weight:650;font-size:17px}
+.app div{display:flex;gap:8px;margin-top:14px}
+.app s{display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border:1.4px solid #b4b8bf;border-radius:99px;font-weight:600;font-size:15px;text-decoration:none}
+.app s:first-child{border-color:var(--ink);background:var(--ink);color:#fff}
+.escreve{display:flex;align-items:center;justify-content:space-between;margin:0 14px 22px;padding:6px 6px 6px 21px;border-radius:99px;background:#fff;box-shadow:inset 0 0 0 1.4px #858282;color:var(--ink2)}
+.escreve svg{width:38px;height:38px}
+
+.faz{padding-top:clamp(170px,12vw,190px);padding-bottom:clamp(40px,4vw,64px)}
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:clamp(24px,2.6vw,36px)}
+.tres>div{display:grid;align-content:start;gap:4px;padding:26px 26px 28px;border-radius:26px;background:var(--c);color:var(--on)}
+.tres h3{font-size:28px}
+.tres p{max-width:34ch;font-size:19px}
+.tres .q{margin-top:16px;padding:12px 17px 13px;border-radius:20px 20px 20px 6px;background:#fff;color:var(--ink);font-size:17px}
+.tres .q.d{justify-self:end;border-radius:20px 20px 6px 20px;background:var(--ink);color:#fff}
+
+.lado{padding-bottom:clamp(48px,5vw,72px)}
+.lado dl{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:clamp(24px,2.6vw,36px)}
+.lado dl>div{padding:20px 22px 22px;border-radius:22px;background:var(--s);color:var(--p)}
+.lado dt{font-weight:700;font-size:21px}
+.lado dd{margin:3px 0 0}
+.casa{--c:#20242a;--on:#fff;--s:#20242a;--p:#fff}.entrada{--c:#1b7a4d;--on:#fff}.gasto{--c:#ff8a65;--on:#20242a;--s:#ffcbb9;--p:#8a2b0d}.conta{--c:#f6b93b;--on:#20242a;--s:#fbdf9c;--p:#6b4600}.meta{--s:#d9caf5;--p:#51309a}.guardado{--s:#b8e0e4;--p:#09545c}
+
+.fim{margin:0 clamp(10px,1.7vw,24px);border-radius:clamp(30px,3.4vw,48px);background:var(--ink);color:#fff}
+.fim .w{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:28px;padding-top:clamp(40px,4.5vw,64px);padding-bottom:clamp(40px,4.5vw,64px)}
+.fim .d{display:flex;align-items:center;gap:26px}
+.fim .d img{width:92px;height:92px;border-radius:25px}
+.fim .btn{background:var(--coral);color:var(--ink)}
+.fim .btn:hover{background:#ffa284}
+.fim :focus-visible{outline-color:#fff}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 32px;padding-top:28px!important;padding-bottom:36px!important;font-size:16px}
+
+@media(max-width:940px){
+  .topo .w{grid-template-columns:minmax(0,1fr);gap:0;padding-top:32px}
+  .fone{width:100%;max-width:410px;margin:48px auto -90px}
+  .faz{padding-top:140px}
+  .tres{gap:12px}
+  .tres>div{padding:20px 18px 22px}
+  .tres h3{font-size:24px}
+  .tres p{font-size:17px}
+  .tres .q{font-size:15px}
+  .lado dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+@media(max-width:660px){
+  .tres,.lado dl{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:460px){
+  nav span a:first-child{display:none}
+  .topo .w{padding-left:20px;padding-right:20px}
+  .topo .lead{font-size:20px}
+  .fone{border-width:7px;border-radius:46px}
+  .app{margin-left:0;margin-right:0}
+  .falas{padding-left:10px;padding-right:10px}
+}
+html{scrollbar-width:thin;scrollbar-color:#c9bbb4 transparent}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<nav class="w">
+  <a href="/" aria-label="IAsConta, página inicial"><b><img src="icones/icone.svg" alt="">IAsConta</b></a>
+  <span><a href="#como">Como funciona</a><a href="app.html#login">Entrar</a></span>
+</nav>
+
+<main>
+<div class="topo">
+  <div class="w">
+    <div>
+      <svg class="dupla" viewBox="0 0 127 101" fill="none" aria-hidden="true">
+        <path d="M74 6h24c15 0 25 10 25 24v7c0 10-4 17-11 21l3 13c.4 2-1.8 3.4-3.4 2.2L97 62H74c-15 0-25-10-25-24v-8c0-14 10-24 25-24z" fill="#20242a"/><g fill="#fff"><ellipse cx="85" cy="29" rx="4.1" ry="5.2"/><ellipse cx="104" cy="29" rx="4.1" ry="5.2"/></g><path d="M89 41c3 4.2 9 4.2 12 0" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="112.5" cy="38.5" r="3.6" fill="#ff8a65"/>
+        <path d="M29 30h25c15 0 25 10 25 24v6c0 14-10 24-25 24H34L18.6 96.2C17 97.4 14.8 96 15.2 94l3-13C10 77 4 69.5 4 60v-6c0-14 10-24 25-24z" fill="#fff" stroke="#ffb59d" stroke-width="5" paint-order="stroke"/><g fill="#20242a"><ellipse cx="33" cy="53" rx="4.3" ry="5.4"/><ellipse cx="53" cy="53" rx="4.3" ry="5.4"/></g><path d="M36 65.5c4 5.5 11 5.5 15 0" stroke="#20242a" stroke-width="3.5" stroke-linecap="round"/><g fill="#ff8a65"><circle cx="24" cy="62.5" r="4"/><circle cx="62" cy="62.5" r="4"/></g>
+      </svg>
+      <h1>Falar de dinheiro sem ter que marcar conversa.</h1>
+      <p class="lead">Cada gasto entra como mensagem, com o nome de quem gastou.</p>
+      <a class="btn" href="app.html#login">Começar a conversa</a>
+    </div>
+    <div class="fone" role="img" aria-label="Exemplo do app no celular: o saldo no banco, as contas que vencem na semana, a Marina anotou a feira de sábado, R$ 94,50, o Caio anotou o supermercado, R$ 312,48, e o app avisa que a conta de água venceu.">
+      <header><div>Marina e Caio</div></header>
+      <div class="saldo"><div><small>No banco agora</small><b class="num">R$ 6.313,42</b></div><div><small>Sobram no mês</small><b class="num">R$ 5.958,80</b></div></div>
+      <div class="sem"><span class="h">hoje<b>26</b><i style="background:#c3203a"></i></span><span>dom<b>27</b><i></i></span><span>seg<b>28</b><i style="background:#e0532b"></i></span><span>ter<b>29</b><i></i></span><span>qua<b>30</b><i style="background:#a86f00"></i></span><span>qui<b>31</b><i></i></span><span>sex<b>1</b><i></i></span></div>
+      <div class="falas">
+        <div class="f"><i>M</i><p><b>Feira de sábado</b><span>Alimentação, da casa <em class="num">R$ 94,50</em></span></p></div>
+        <div class="f c"><i>C</i><p><b>Supermercado Bom Dia</b><span>Alimentação, da casa <em class="num">R$ 312,48</em></span></p></div>
+        <div class="f"><i>M</i><p><b>Farmácia</b><span>Saúde <em class="num">R$ 86,20</em></span></p></div>
+        <div class="app"><b>A água venceu dia 22.</b><p class="sub"><span class="num">R$ 96,40</span>, e tá com o Caio.</p><div><s>Paguei</s><s>Pra Marina</s></div></div>
+      </div>
+      <div class="escreve">gastei 50 no mercado
+        <svg viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="19" fill="#20242a"/><path d="M13.5 19h11m-4.5-4.5 4.5 4.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="w faz" id="como">
+  <h2 style="max-width:14ch">O app só entra quando precisa.</h2>
+  <div class="tres">
+    <div class="conta"><h3>Lembra</h3><p>A conta venceu e ninguém pagou. Ele põe na conversa e espera alguém dizer que pagou.</p><p class="q">A água venceu dia 22.</p></div>
+    <div class="gasto"><h3>Soma</h3><p>Tu escreve “gastei 50 no mercado” e ele já anota na categoria certa.</p><p class="q d">gastei 50 no mercado</p></div>
+    <div class="entrada"><h3>Resume</h3><p>Manda “saldo” no WhatsApp e vem o que entrou, o que saiu e o que sobrou.</p><p class="q">Sobraram <b class="num">R$ 5.958,80</b></p></div>
+  </div>
+</section>
+
+<section class="w lado">
+  <h2>O que dá pra deixar com ele</h2>
+  <dl>
+    <div class="gasto"><dt>A fatura do cartão</dt><dd>Conecta o banco pelo Open Finance e as compras chegam sozinhas. Se preferir, manda o PDF da Caixa ou o CSV do Nubank.</dd></div>
+    <div class="conta"><dt>As contas do mês</dt><dd>Luz, internet, prestação. Dá pra ver o que falta pagar, o que atrasou e qual parcela tá acabando.</dd></div>
+    <div class="meta"><dt>A meta de vocês</dt><dd>A viagem, a reserva, o carro. Quanto já tem e quanto falta guardar por mês.</dd></div>
+    <div class="casa"><dt>No celular</dt><dd>Funciona no iPhone e no Android, direto da tela de início e sem baixar nada na loja.</dd></div>
+    <div class="guardado"><dt>Os dados do banco</dt><dd>A senha do banco nunca passa por aqui. Quem conecta é a Pluggy, e a autorização sai quando tu quiser. Se uma mensagem precisar de IA pra ser entendida, o texto dela vai pra Groq.</dd></div>
+  </dl>
+</section>
+
+<section class="fim">
+  <div class="w">
+    <div class="d"><img src="icones/icone.svg" alt=""><h2>Bora ver as conta?</h2></div>
+    <a class="btn" href="app.html#login">Criar conta grátis</a>
+  </div>
+</section>
+</main>
+
+<footer class="w">
+  <b>IAsConta. E as conta?</b>
+  <span class="sub">Marina e Caio são inventados, e os valores também.</span>
+</footer>
+
+</body>
+</html>

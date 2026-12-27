@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>IAsConta, visual Conversa</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%}body{display:flex;flex-direction:column;background:#dfe1e5;color:#20242a;font:15px/1.4 system-ui,sans-serif}
+form{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px;background:#fff}
+select{min-height:44px;padding:0 12px;border:1px solid #8d929b;border-radius:14px;background:#fff;font:inherit;font-size:16px;color:inherit}
+#v{flex:1;min-height:0;overflow:auto;display:flex;justify-content:center}
+iframe{border:0;width:100%;height:100%;background:#fff;flex:none}iframe.cel{width:390px;height:844px;margin:16px 0;border-radius:36px}
+.foto form{display:none}.foto #v{gap:14px;justify-content:flex-start;align-items:flex-start;overflow:hidden}.foto iframe{position:absolute;top:0;transform-origin:0 0}
+</style></head><body>
+<form><select id="tela" aria-label="Tela"></select>
+<select id="tam" aria-label="Tamanho"><option value="tela">Tela cheia</option><option value="cel">Celular</option></select></form><div id="v"></div>
+<script>
+{
+const telas=[['inicio','Página inicial'],['login','Entrar'],['login-conta','Criar conta'],['conversa-wizard','Primeira vez'],['conversa','Conversa'],['mes','Mês'],['transactions-abre','Gastos'],['transactions-nova','Anotar gasto'],['bills','Contas'],['income','Contas a receber'],['salary','Salário'],['goals','Metas'],['investments','Investimentos'],['annual','O ano'],['setup','Configuração'],['setup-sozinho','Chamar a outra pessoa'],['convite','Convite recebido'],['help','Ajuda'],['mais','Mais (celular)']];
+const $=i=>document.getElementById(i),src=t=>t==='inicio'?'inicio.html':'app.html#'+t;
+$('tela').innerHTML=telas.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
+const frame=u=>{const f=document.createElement('iframe');f.title='Prévia';f.src=u;return f};
+function show(){const f=frame(src($('tela').value));if($('tam').value==='cel')f.className='cel';$('v').replaceChildren(f)}
+// #foto-LARGURA-ALTURA-ZOOM%-tela,tela,... põe várias telas lado a lado para a foto
+function route(){const m=location.hash.match(/^#foto-(\d+)-(\d+)-(\d+)-(.+)$/);document.body.classList.toggle('foto',!!m);if(!m)return show();
+ const[,w,h,z,l]=m;$('v').replaceChildren(...l.split(',').map((t,i)=>{const f=frame(src(t));f.style.cssText=`width:${w}px;height:${h}px;left:${i*(w*z/100+12)}px;transform:scale(${z/100})`;return f}))}
+$('tela').onchange=$('tam').onchange=show;addEventListener('hashchange',route);if(innerWidth<700)$('tam').value='tela';$('tela').value='conversa';route();
+}
+</script></body></html>
