@@ -195,7 +195,7 @@ export default function Income() {
               </td>
               <td className="hidden @min-[540px]:table-cell text-ink-2">{dayjs(b.dueDate).format('DD/MM')}</td>
               <td className="hidden @min-[640px]:table-cell text-ink-2"><Quem p={b.person} size={26} nome /></td>
-              {temParcela && <td className="hidden @min-[780px]:table-cell text-ink-2">{b.totalInstallments > 1 ? `${b.currentInstallment} de ${b.totalInstallments}` : ''}</td>}
+              {temParcela && <td className="hidden @min-[780px]:table-cell whitespace-nowrap text-ink-2">{b.totalInstallments > 1 ? `${b.currentInstallment} de ${b.totalInstallments}` : ''}</td>}
               <td className="num font-medium">
                 {isEditing ? (
                   <div className="flex items-center justify-end gap-1">

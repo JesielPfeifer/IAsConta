@@ -359,7 +359,7 @@ const filteredBills = bills.filter((b) => {
               </td>
               <td className={`hidden @min-[540px]:table-cell ${isOverdue ? 'font-semibold text-due' : 'text-ink-2'}`}>{dayjs(b.dueDate).format('DD/MM')}</td>
               <td className="hidden @min-[780px]:table-cell text-ink-2"><Quem p={b.person} size={26} nome /></td>
-              <td className="hidden @min-[780px]:table-cell text-ink-2">{b.totalInstallments > 1 ? `${b.currentInstallment} de ${b.totalInstallments}` : ''}</td>
+              <td className="hidden @min-[780px]:table-cell whitespace-nowrap text-ink-2">{b.totalInstallments > 1 ? `${b.currentInstallment} de ${b.totalInstallments}` : ''}</td>
               <td className="hidden @min-[540px]:table-cell">{status}</td>
               <td className="num font-medium">
                 {isEditing ? (

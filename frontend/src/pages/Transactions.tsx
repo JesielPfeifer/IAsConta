@@ -573,7 +573,7 @@ function TxTable({ rows, selected, onSelect, onToggleCounted, onEdit, onDelete, 
               </td>
               <td className="hidden @min-[540px]:table-cell text-ink-2">{t.categoryName || <span className="text-warn">Sem categoria</span>}</td>
               <td className="hidden @min-[780px]:table-cell text-ink-2"><Quem p={t.person} size={26} nome /></td>
-              <td className="hidden @min-[780px]:table-cell text-ink-2">{parcela}</td>
+              <td className="hidden @min-[780px]:table-cell whitespace-nowrap text-ink-2">{parcela}</td>
               <td className={`num font-medium ${income ? 'text-paid' : ''}`}>
                 {editingAmount?.id === t.id ? (
                   <div className="flex items-center justify-end gap-1">
