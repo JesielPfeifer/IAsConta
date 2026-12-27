@@ -131,7 +131,8 @@ router.get("/card-cycle", async (req: Request, res: Response) => {
       });
 
       const paymentMethod = pm || txs[0]?.paymentMethod || "Cartão";
-      const total = txs.reduce((s, t) => s + Math.abs(t.amount), 0);
+      // Compra que o casal tirou da soma aparece na lista, mas não entra no total.
+      const total = txs.reduce((s, t) => s + (countingInfo(t).isCounted ? Math.abs(t.amount) : 0), 0);
       result.push({
         id: paymentMethod,
         pluggyAccountId: txs[0]?.pluggyAccountId ?? null,
@@ -153,6 +154,8 @@ router.get("/card-cycle", async (req: Request, res: Response) => {
           categoryName: t.category?.name || null,
           person: t.person,
           type: t.type,
+          countsInTotals: t.countsInTotals,
+          ...countingInfo(t),
         })),
       });
     }

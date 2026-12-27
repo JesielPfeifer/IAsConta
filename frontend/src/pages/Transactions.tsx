@@ -305,7 +305,7 @@ export default function Transactions() {
           (!type || t.type === type) &&
           (!paymentMethod || (t.paymentMethod || c.paymentMethod) === paymentMethod) &&
           (!categoryId || t.categoryId === categoryId));
-        return { ...c, txs, total: txs.reduce((soma: number, t: any) => soma + Math.abs(t.amount), 0) };
+        return { ...c, txs, total: txs.reduce((soma: number, t: any) => soma + naSoma(t), 0) };
       })
       .filter((c) => c.txs.length > 0);
   }, [cardCycles, filtrando, search, person, type, paymentMethod, categoryId]);

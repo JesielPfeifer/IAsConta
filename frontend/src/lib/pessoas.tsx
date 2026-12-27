@@ -13,6 +13,8 @@ interface Nomes {
   WIFE: string;
   /** Pessoa de quem está usando o app. */
   eu: 'HUSBAND' | 'WIFE';
+  /** false enquanto não se sabe quem está usando: nada pode ser passado de um pro outro. */
+  certo: boolean;
 }
 
 const primeiro = (s?: string | null) => (s || '').trim().split(/\s+/)[0] || '';
@@ -28,10 +30,11 @@ function resolver(settings: { husbandName?: string; wifeName?: string } | null, 
     HUSBAND: h || (souEla ? 'Teu par' : eu || 'Tu'),
     WIFE: w || (souEla ? eu : 'Teu par'),
     eu: souEla ? 'WIFE' : 'HUSBAND',
+    certo: settings !== null,
   };
 }
 
-const Contexto = createContext<Nomes>({ HUSBAND: 'Tu', WIFE: 'Teu par', eu: 'HUSBAND' });
+const Contexto = createContext<Nomes>({ HUSBAND: 'Tu', WIFE: 'Teu par', eu: 'HUSBAND', certo: false });
 
 export function PessoasProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -57,6 +60,13 @@ export function PessoasProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(DATA_CHANGED_EVENT, aoMudar);
   }, [carregar, user?.id]);
 
+  // Falhou? Tenta de novo sozinho, porque sem isso ninguém passa conta pro outro.
+  useEffect(() => {
+    if (!pronto || settings) return;
+    const t = window.setInterval(carregar, 10_000);
+    return () => window.clearInterval(t);
+  }, [pronto, settings, carregar]);
+
   // Espera os nomes um instante para a tela não trocar "Teu par" pelo nome na cara
   // da pessoa, mas nunca segura o app por causa deles.
   useEffect(() => {
@@ -73,6 +83,7 @@ export function usePessoas() {
   const outro: 'HUSBAND' | 'WIFE' = nomes.eu === 'HUSBAND' ? 'WIFE' : 'HUSBAND';
   return {
     eu: nomes.eu,
+    certo: nomes.certo,
     outro,
     nomeOutro: nomes[outro],
     /** Nome da pessoa; "Casa" quando é dos dois. */

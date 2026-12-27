@@ -35,6 +35,8 @@ const NUMERO = new RegExp(
 );
 const DEPOIS_DE_VALOR = /^\s*(?:$|[.,;!]|(?:no|na|nos|nas|em|de|do|da|dos|das|com|pra|pro|pras|pros|para|a|ao|à|hoje|ontem|anteontem|dia|e)(?![\p{L}]))/iu;
 
+const CARTAO_ANTES = /(?:cr[eé]dito|cart[aã]o)\s*$/i;
+
 /** "1.250,90", "1250,9", "1.250" e "12.50" viram número. Formato estranho vira null. */
 export function lerValor(texto: string): number | null {
   const t = texto.trim();
@@ -80,7 +82,7 @@ function lerData(frase: string, hoje: string): { data: string; resto: string } {
 
 function limparDescricao(texto: string): string {
   const limpo = texto
-    .replace(/(?<![\p{L}])(?:no|na|com|pelo|via|em)?\s*(?:cart[aã]o de )?(?:nubank|cr[eé]dito|d[eé]bito|pix|dinheiro|cart[aã]o)(?![\p{L}])/giu, " ")
+    .replace(/(?<![\p{L}])(?:no|na|com|pelo|via|em)?\s*(?:cart[aã]o de )?(?:nubank|(?:cr[eé]dito|cart[aã]o)(?:\s*[34](?![\d.,]))?|d[eé]bito|pix|dinheiro)(?![\p{L}])/giu, " ")
     .replace(/\s+/g, " ")
     .replace(/^[\s,.;:!-]+|[\s,.;:!-]+$/g, "")
     .replace(/^(?:(?:no|na|nos|nas|em|de|do|da|dos|das|com|pra|pro|pras|pros|para|ao|à|a|o|um|uma)\s+)+/iu, "")
@@ -103,11 +105,13 @@ export function lerLancamento(mensagem: string, hoje: string): Leitura | null {
   const tipo = /^(receb|ganh)/.test(palavra) ? "INCOME" : "EXPENSE";
 
   const { data, resto } = lerData(frase.slice(verbo[0].length), hoje);
-  const achados = [...resto.matchAll(NUMERO)].map((m) => {
+  const lidos = [...resto.matchAll(NUMERO)].map((m) => {
     const base = lerValor(m[2]);
     const valor = base === null ? null : (m[3] ? base * 1000 + Number(m[4] || 0) : base) + Number(m[6] || 0) / 100;
     return { valor, texto: m[0], inicio: m.index, comMoeda: Boolean(m[1] || m[3] || m[5]) };
   });
+  // O 3 de "no crédito 3" é o nome do cartão, não outro valor.
+  const achados = lidos.filter((a) => a.comMoeda || !/^[34]$/.test(a.texto.trim()) || !CARTAO_ANTES.test(resto.slice(Math.max(0, a.inicio - 12), a.inicio)));
   const comMoeda = achados.filter((a) => a.comMoeda);
   const candidatos = comMoeda.length ? comMoeda : achados;
   // Com um valor marcado ("R$", "reais"), número solto só passa se for quantidade
@@ -164,10 +168,20 @@ export function contaRepetida<T extends { name: string; amount: number }>(
   return talvez && { conta: talvez, certeza: false };
 }
 
-const OUTRO_GASTO = /(?:[\s,.;:()-]+(?:é|e|eh))?[\s,.;:()-]+outro\s+gasto[\s.!)]*$/i;
+const OUTRO_GASTO = /outro\s+gasto[\s.!)]*$/i;
+const SEPARADOR = /[\s,.;:()-]/;
+/** Onde a frase acaba quando se tira a pontuação do fim. Anda uma vez só, por maior que seja a mensagem. */
+function semSeparador(texto: string): string {
+  let fim = texto.length;
+  while (fim > 0 && SEPARADOR.test(texto[fim - 1])) fim--;
+  return texto.slice(0, fim);
+}
 
 /** "gastei 80 no mercado, outro gasto": a resposta de quem já disse que não é a conta. */
 export function separarOutroGasto(mensagem: string): { mensagem: string; outroGasto: boolean } {
-  const limpa = mensagem.replace(OUTRO_GASTO, "");
-  return { mensagem: limpa, outroGasto: limpa !== mensagem };
+  const inicio = mensagem.search(OUTRO_GASTO);
+  if (inicio < 1 || !SEPARADOR.test(mensagem[inicio - 1])) return { mensagem, outroGasto: false };
+  const antes = semSeparador(mensagem.slice(0, inicio));
+  const ligacao = /[\s,.;:()-](?:é|eh|e)$/i.exec(antes.slice(-3));
+  return { mensagem: ligacao ? semSeparador(antes.slice(0, -ligacao[0].length)) : antes, outroGasto: true };
 }
