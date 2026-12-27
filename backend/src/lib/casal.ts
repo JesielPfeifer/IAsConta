@@ -36,3 +36,11 @@ export function ladoDoDono(dono: { name: string; settings?: { husbandName: strin
 }
 
 export const primeiroNome = (nome?: string | null) => (nome || "").trim().split(/\s+/)[0] || "";
+
+const palavras = (s: string): string[] => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z0-9]+/g) || [];
+
+/** true quando o texto fala da pessoa pelo primeiro nome, com ou sem acento. */
+export function citaNome(texto: string, nome?: string | null): boolean {
+  const [alvo] = palavras(primeiroNome(nome));
+  return Boolean(alvo && alvo.length > 2 && palavras(texto).includes(alvo));
+}

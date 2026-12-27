@@ -7,7 +7,7 @@ import { api, DATA_CHANGED_EVENT } from '../api/client';
 import { useAutoRefresh, useTentar } from '../hooks/useAutoRefresh';
 import { Check, ChevronDown, CircleHelp, CreditCard, Eye, EyeOff, HandCoins, Pencil, ShoppingBasket, Trash2, Wallet, X, type LucideIcon } from 'lucide-react';
 import dayjs from 'dayjs';
-import { usePessoas } from '../lib/pessoas';
+import { citaCasal, usePessoas } from '../lib/pessoas';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { Cell, Empty, Figure, Loading, MonthStepper, PageHead, Quem, Sheet, capitalizar, nomeDoMes, plural } from '../components/ui';
 
@@ -28,6 +28,7 @@ export default function Transactions() {
   ]);
 
   const pessoas = usePessoas();
+  const nomes = pessoas.nomes.join(' ');
   const [month, setMonth] = useState(dayjs().format('YYYY-MM'));
   const [categoryId, setCategoryId] = useState('');
   const [person, setPerson] = useState('');
@@ -115,7 +116,7 @@ export default function Transactions() {
         // do casal; as demais aparecem APENAS em "Outros" (sem duplicar).
         const ehCasalTx =
           /transfer|pix|ted/.test((t.description || '').toLowerCase()) &&
-          (/(eduarda|jesiel)/.test((t.description || '').toLowerCase()) || t.person === 'WIFE');
+          (citaCasal(t.description || '', nomes.split(' ')) || t.person === 'WIFE');
         if (!ehCasalTx) continue;
         formas['DINHEIRO'] = formas['DINHEIRO'] || { total: 0, count: 0 };
         formas['DINHEIRO'].total += naSoma(t);
@@ -129,7 +130,7 @@ export default function Transactions() {
     }
     const desc = (t: Transaction) => (t.description || '').toLowerCase();
     const ehTransferencia = (t: Transaction) => /transfer|pix|ted/.test(desc(t));
-    const ehCasal = (t: Transaction) => /eduarda|jesiel/.test(desc(t)) || t.person === 'WIFE';
+    const ehCasal = (t: Transaction) => citaCasal(t.description || '', nomes.split(' ')) || t.person === 'WIFE';
     const casal = filtered.filter((t) => t.type === 'EXPENSE' && ehTransferencia(t) && ehCasal(t));
     // Lançamentos manuais/legados SEM forma de pagamento não podem ficar
     // invisíveis na listagem: caem no grupo "Outros" (exceto os já mostrados
@@ -150,7 +151,7 @@ export default function Transactions() {
       receitas,
       outros,
     };
-  }, [filtered]);
+  }, [filtered, nomes]);
 
   const groupTxs = (key: string): Transaction[] => {
     if (key.startsWith('cc-')) {

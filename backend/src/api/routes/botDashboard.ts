@@ -501,7 +501,7 @@ router.get("/financial-health", async (req: Request, res: Response) => {
     const faturasNextTotal = faturasNext.reduce((s, b) => s + b.amount, 0);
     // Card purchases of the current month not yet in a fatura (open cycle)
     const cardMonthTotal = cardMonthTx.reduce((s, t) => s + t.amount, 0);
-    // Non-card installments (checking-account, e.g. "Tio jairo") paid
+    // Non-card installments (checking-account, e.g. "Curso de inglês") paid
     // directly each month — current month and next month amounts.
     const nonCardMonth = openPurchases
       .filter((p) => !p.isCreditCard && p.endsAt >= start)
