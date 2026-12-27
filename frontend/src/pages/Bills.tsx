@@ -301,7 +301,7 @@ const filteredBills = bills.filter((b) => {
           <th className="hidden @min-[900px]:w-[92px] @min-[780px]:table-cell">Parcela</th>
           <th className="hidden @min-[900px]:w-[150px] @min-[540px]:table-cell">Situação</th>
           <th className="num @min-[900px]:w-[110px]">Valor</th>
-          <th className="num hidden @min-[900px]:w-[164px] @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
+          <th className="num hidden @min-[900px]:w-[184px] @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
         </tr>
       </thead>
       <tbody>
