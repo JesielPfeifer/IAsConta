@@ -131,8 +131,8 @@ router.get("/card-cycle", async (req: Request, res: Response) => {
       });
 
       const paymentMethod = pm || txs[0]?.paymentMethod || "Cartão";
-      // Compra que o casal tirou da soma aparece na lista, mas não entra no total.
-      const total = txs.reduce((s, t) => s + (countingInfo(t).isCounted ? Math.abs(t.amount) : 0), 0);
+      // Valor da fatura, com tudo. Quem soma gasto usa o isCounted de cada compra.
+      const total = txs.reduce((s, t) => s + Math.abs(t.amount), 0);
       result.push({
         id: paymentMethod,
         pluggyAccountId: txs[0]?.pluggyAccountId ?? null,

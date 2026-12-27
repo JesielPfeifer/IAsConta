@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronLeft, ChevronRight, House, X, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -354,7 +355,7 @@ export function Dialog({ title, onClose, children, width = 'max-w-md', cor }: {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title} data-cor={cor}>
       <div className="absolute inset-0 bg-ink/45" onClick={onClose} />
       <div className={`dialog relative max-h-full w-full overflow-y-auto ${width}`}>
@@ -366,7 +367,8 @@ export function Dialog({ title, onClose, children, width = 'max-w-md', cor }: {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
