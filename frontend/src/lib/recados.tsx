@@ -17,6 +17,8 @@ interface Recados {
   /** false quando a pessoa ainda usa o app sozinha. */
   juntos: boolean;
   recados: Recado[];
+  /** Quantos saíram desta tela desde que o app abriu. */
+  mandados: number;
   /** Tem recado da outra pessoa que ainda não apareceu nesta tela. */
   temNovo: boolean;
   /** Até quando a pessoa já leu. */
@@ -34,7 +36,7 @@ function lerVisto(par: string): string {
   try { return localStorage.getItem(chaveDoVisto(par)) || ''; } catch { return ''; }
 }
 
-const Contexto = createContext<Recados>({ juntos: false, recados: [], temNovo: false, visto: '', mandar: async () => ({ created: false }), apagar: async () => {} });
+const Contexto = createContext<Recados>({ juntos: false, recados: [], mandados: 0, temNovo: false, visto: '', mandar: async () => ({ created: false }), apagar: async () => {} });
 
 export function RecadosProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -42,6 +44,7 @@ export function RecadosProvider({ children }: { children: ReactNode }) {
   const juntos = Boolean(user?.casal && user.casal.papel !== 'sozinho');
   const par = juntos ? `${user?.id}.${user?.casal?.outro}` : '';
   const [recados, setRecados] = useState<Recado[]>([]);
+  const [mandados, setMandados] = useState(0);
   const [visto, setVisto] = useState(() => lerVisto(par));
   const ultima = useUltima();
 
@@ -80,12 +83,21 @@ export function RecadosProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(chaveDoVisto(par), ultimo); } catch { /* navegador sem armazenamento */ }
   }, [lendo, ultimo, visto, par]);
 
-  const mandar = useCallback((texto: string) => api('/api/recados', { method: 'POST', body: JSON.stringify({ texto }) }), []);
+  // Entra na tela pela resposta do envio: se a busca seguinte falhar, o recado não some.
+  const mandar = useCallback(async (texto: string) => {
+    const r = await api<{ created: boolean; reply?: string; recado?: Recado }>('/api/recados', { method: 'POST', body: JSON.stringify({ texto }) });
+    const novo = r.recado;
+    if (novo && parAntes.current === par) {
+      setRecados((lista) => (lista.some((x) => x.id === novo.id) ? lista : [...lista, novo]));
+      setMandados((n) => n + 1);
+    }
+    return r;
+  }, [par]);
   const apagar = useCallback(async (id: string) => { await api(`/api/recados/${id}`, { method: 'DELETE' }); }, []);
 
   const valor = useMemo(
-    () => ({ juntos, recados, temNovo: !lendo && ultimo > visto, visto, mandar, apagar }),
-    [juntos, recados, lendo, ultimo, visto, mandar, apagar]
+    () => ({ juntos, recados, mandados, temNovo: !lendo && ultimo > visto, visto, mandar, apagar }),
+    [juntos, recados, mandados, lendo, ultimo, visto, mandar, apagar]
   );
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

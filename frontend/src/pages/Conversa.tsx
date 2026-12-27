@@ -14,6 +14,7 @@ import { CalendarioMes, Semana } from '../components/Calendario';
 import { Balao, Compor, Falas } from '../components/Conversa';
 import { Figure, Loading, Mark, Progresso, Sheet, capitalizar, nomeDoMes, quandoVence } from '../components/ui';
 import { useChat } from '../lib/chat';
+import { emOrdem, lugarDasVencidas, type Item } from '../lib/conversa';
 import { usePessoas } from '../lib/pessoas';
 import { useConfirmar } from '../components/ConfirmModal';
 import { useRecados, type Recado } from '../lib/recados';
@@ -22,8 +23,6 @@ const reais = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency',
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 /** Quantas mensagens a conversa mostra de cada vez. */
 const QUANTOS = 40;
-
-type Item = { id: string; dia: string; hora: string; gasto?: Transaction; recado?: Recado };
 
 function dia(d: dayjs.Dayjs) {
   if (d.isSame(dayjs(), 'day')) return 'hoje';
@@ -35,7 +34,8 @@ function dia(d: dayjs.Dayjs) {
 function Gasto({ t }: { t: Transaction }) {
   const escuro = t.person === 'HUSBAND';
   const parcela = t.totalInstallments && t.totalInstallments > 1 ? `${t.currentInstallment || 1} de ${t.totalInstallments}` : '';
-  const detalhe = [t.type === 'INCOME' ? 'Entrou' : t.categoryName, parcela, t.type !== 'INCOME' && t.person !== 'COUPLE' && t.isShared && 'da casa'].filter(Boolean).join(', ');
+  const adiante = dayjs(t.date).isAfter(dayjs(), 'day') && `pra ${dayjs(t.date).format('DD/MM')}`;
+  const detalhe = [t.type === 'INCOME' ? 'Entrou' : t.categoryName, adiante, parcela, t.type !== 'INCOME' && t.person !== 'COUPLE' && t.isShared && 'da casa'].filter(Boolean).join(', ');
   return (
     <Balao p={t.person}>
       <span className="block min-w-[13rem] font-semibold">{t.description}</span>
@@ -101,21 +101,15 @@ export default function Conversa() {
   const { resumo, meta } = useResumo(mes);
   const saldo = useSaldo();
   const { falas, pensando } = useChat();
-  const { juntos, recados, visto, apagar } = useRecados();
+  const { juntos, recados, mandados, visto, apagar } = useRecados();
   const { perguntar, dialogo } = useConfirmar();
   const [ocupada, setOcupada] = useState('');
   const [erro, setErro] = useState('');
   const [paga, setPaga] = useState<{ id: string; name: string } | null>(null);
   const fim = useRef<HTMLDivElement>(null);
 
-  // Gasto tem só o dia; dentro do dia vale a hora em que ele foi anotado.
-  const itens = useMemo(() => {
-    const lista: Item[] = [
-      ...transactions.map((t) => ({ id: t.id, dia: dayjs(t.date).format('YYYY-MM-DD'), hora: t.createdAt || t.date, gasto: t })),
-      ...recados.map((r) => ({ id: r.id, dia: dayjs(r.createdAt).format('YYYY-MM-DD'), hora: r.createdAt, recado: r })),
-    ];
-    return lista.sort((a, b) => a.dia.localeCompare(b.dia) || a.hora.localeCompare(b.hora));
-  }, [transactions, recados]);
+  const hoje = dayjs().format('YYYY-MM-DD');
+  const itens = useMemo(() => emOrdem(transactions, recados, hoje), [transactions, recados, hoje]);
   // Recado que chegou desde a última vez aparece sempre, mesmo com muita coisa depois dele.
   const [vistoAoAbrir] = useState(visto);
   const [quantos, setQuantos] = useState(QUANTOS);
@@ -124,16 +118,24 @@ export default function Conversa() {
   const recentes = itens.slice(-mostra);
   const gastosNaTela = recentes.filter((i) => i.gasto).length;
   const atrasadas = contas.filter((b) => quandoVence(b.dueDate).urgencia === 'atrasada');
+  const novoId = novoMaisAntigo < 0 ? '' : itens[novoMaisAntigo].id;
+  const lugar = lugarDasVencidas(recentes, hoje, novoId);
 
   // Dado novo só rola a tela de quem já estava no fim: quem subiu pra ler fica onde está.
   // O saldo e a semana chegam depois e encolhem a conversa, por isso olha o tamanho e não só os dados.
   const rolagem = useRef<HTMLDivElement>(null);
   const noFim = useRef(true);
   const altura = useRef(0);
+  // Quem abre com recado por ler começa nele, até mexer na tela ou escrever.
+  const noNovo = useRef(true);
   useEffect(() => {
     const el = rolagem.current;
     if (!el) return;
-    const segue = () => { if (noFim.current) el.scrollTop = el.scrollHeight; };
+    const segue = () => {
+      const novo = noNovo.current && el.querySelector('[data-novo]');
+      if (novo) el.scrollTop += novo.getBoundingClientRect().top - el.getBoundingClientRect().top - 24;
+      else if (noFim.current) el.scrollTop = el.scrollHeight;
+    };
     segue();
     const olho = new ResizeObserver(segue);
     olho.observe(el);
@@ -142,14 +144,16 @@ export default function Conversa() {
   }, []);
   // Escrever, pro app ou pra outra pessoa, sempre leva pro fim. Apagar não.
   useEffect(() => {
-    if (falas.length > 0) fim.current?.scrollIntoView({ block: 'end' });
+    if (falas.length === 0) return;
+    noNovo.current = false;
+    fim.current?.scrollIntoView({ block: 'end' });
   }, [falas, pensando]);
-  const meuUltimo = [...recados].reverse().find((r) => r.meu)?.createdAt || '';
-  const meuAnterior = useRef('');
   useEffect(() => {
-    if (meuUltimo > meuAnterior.current) fim.current?.scrollIntoView({ block: 'end' });
-    meuAnterior.current = meuUltimo;
-  }, [meuUltimo]);
+    if (mandados === 0) return;
+    noNovo.current = false;
+    noFim.current = true;
+    fim.current?.scrollIntoView({ block: 'end' });
+  }, [mandados]);
 
   // As mais antigas entram por cima, e o que a pessoa estava lendo fica no lugar.
   const antes = useRef<{ altura: number; topo: number } | null>(null);
@@ -157,6 +161,7 @@ export default function Conversa() {
     const el = rolagem.current;
     if (el) antes.current = { altura: el.scrollHeight, topo: el.scrollTop };
     noFim.current = false;
+    noNovo.current = false;
     setQuantos(mostra + QUANTOS);
   }
   useLayoutEffect(() => {
@@ -184,6 +189,39 @@ export default function Conversa() {
   ];
 
   let ultimoDia = '';
+  const linha = (i: Item<Transaction, Recado>) => {
+    const d = dia(dayjs(i.dia));
+    const separa = d !== ultimoDia;
+    ultimoDia = d;
+    return (
+      <div key={i.id} data-novo={i.id === novoId || undefined} className="space-y-3">
+        {separa && <p className="text-center"><span className="inline-block rounded-full bg-mark px-3.5 py-1 text-[14px] font-medium text-[#8a2b0d]">{d}</span></p>}
+        {i.gasto && <Gasto t={i.gasto} />}
+        {i.recado && <RecadoBalao r={i.recado} apagar={async () => {
+          if (await perguntar({ title: 'Apagar recado', message: 'O recado some pra vocês dois. Depois não dá pra voltar atrás.', confirmLabel: 'Apagar' })) fazer(i.id, () => apagar(i.id));
+        }} />}
+      </div>
+    );
+  };
+
+  const vencida = (b: (typeof atrasadas)[number]) => {
+    const { texto } = quandoVence(b.dueDate);
+    const minha = b.person === pessoas.eu;
+    const delaOuDele = b.person === pessoas.outro;
+    return (
+      <div key={b.id} className="balao balao-esq border-2 border-due-solid bg-paper !max-w-none">
+        <p className="text-[18px] font-semibold">{b.name} {texto}.</p>
+        <p className="text-ink-2">{reais(b.amount)}{minha ? ', e tá contigo.' : delaOuDele ? `, e tá com ${pessoas.nomeOutro}.` : ', da casa.'}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" disabled={ocupada === b.id} onClick={() => fazer(b.id, async () => { await pagar(b.id); setPaga(b); })} className="btn btn-ink">Paguei</button>
+          <button type="button" disabled={ocupada === b.id || !pessoas.certo} onClick={() => fazer(b.id, () => passar(b.id, delaOuDele ? pessoas.eu : pessoas.outro))} className="btn">
+            {delaOuDele ? 'Deixa comigo' : `Passar pra ${pessoas.nomeOutro}`}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="flex min-h-0 flex-1">
       {dialogo}
@@ -217,6 +255,10 @@ export default function Conversa() {
         <div
           className="esmaece min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 md:px-6"
           ref={rolagem}
+          onWheel={() => { noNovo.current = false; }}
+          onTouchMove={() => { noNovo.current = false; }}
+          onPointerDown={() => { noNovo.current = false; }}
+          onKeyDown={() => { noNovo.current = false; }}
           onScroll={(e) => {
             const el = e.currentTarget;
             if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) noFim.current = true;
@@ -239,40 +281,12 @@ export default function Conversa() {
                 {!juntos && transactions.length > gastosNaTela && (
                   <Link to="/transactions" className="btn btn-sm self-center">Ver os {transactions.length} do mês</Link>
                 )}
-                {recentes.map((i) => {
-                  const d = dia(dayjs(i.dia));
-                  const separa = d !== ultimoDia;
-                  ultimoDia = d;
-                  return (
-                    <div key={i.id} className="space-y-3">
-                      {separa && <p className="text-center"><span className="inline-block rounded-full bg-mark px-3.5 py-1 text-[14px] font-medium text-[#8a2b0d]">{d}</span></p>}
-                      {i.gasto && <Gasto t={i.gasto} />}
-                      {i.recado && <RecadoBalao r={i.recado} apagar={async () => {
-                        if (await perguntar({ title: 'Apagar recado', message: 'O recado some pra vocês dois. Depois não dá pra voltar atrás.', confirmLabel: 'Apagar' })) fazer(i.id, () => apagar(i.id));
-                      }} />}
-                    </div>
-                  );
-                })}
+                {recentes.slice(0, lugar).map(linha)}
               </>
             )}
 
-            {atrasadas.map((b) => {
-              const { texto } = quandoVence(b.dueDate);
-              const minha = b.person === pessoas.eu;
-              const delaOuDele = b.person === pessoas.outro;
-              return (
-                <div key={b.id} className="balao balao-esq border-2 border-due-solid bg-paper !max-w-none">
-                  <p className="text-[18px] font-semibold">{b.name} {texto}.</p>
-                  <p className="text-ink-2">{reais(b.amount)}{minha ? ', e tá contigo.' : delaOuDele ? `, e tá com ${pessoas.nomeOutro}.` : ', da casa.'}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" disabled={ocupada === b.id} onClick={() => fazer(b.id, async () => { await pagar(b.id); setPaga(b); })} className="btn btn-ink">Paguei</button>
-                    <button type="button" disabled={ocupada === b.id || !pessoas.certo} onClick={() => fazer(b.id, () => passar(b.id, delaOuDele ? pessoas.eu : pessoas.outro))} className="btn">
-                      {delaOuDele ? 'Deixa comigo' : `Passar pra ${pessoas.nomeOutro}`}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+            {atrasadas.map(vencida)}
+            {recentes.slice(lugar).map(linha)}
             {paga && (
               <p className="note note-paid flex flex-wrap items-center justify-between gap-x-4 gap-y-2" role="status">
                 {paga.name} foi pras pagas.
