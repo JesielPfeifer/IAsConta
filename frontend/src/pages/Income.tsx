@@ -193,7 +193,7 @@ export default function Income() {
                   <Quem p={b.person} size={20} /> <span className="@min-[540px]:hidden">{dayjs(b.dueDate).format('DD/MM')}</span>
                 </span>
                 {!b.isReceived && (
-                  <button type="button" onClick={() => toggleReceived(b)} className="btn btn-sm mt-2 @min-[540px]:!hidden">Recebi</button>
+                  <button type="button" aria-label={`Recebi ${b.name}`} onClick={() => toggleReceived(b)} className="btn btn-sm mt-2 @min-[540px]:!hidden">Recebi</button>
                 )}
                 {b.isReceived && (
                   <button type="button" onClick={() => toggleReceived(b)} className="link py-1 text-[15px] @min-[540px]:hidden" aria-label={`${b.name} não caiu`}>Não caiu ainda</button>
@@ -228,7 +228,7 @@ export default function Income() {
               <td className="num hidden @min-[540px]:table-cell">
                 <span className="flex items-center justify-end gap-0.5">
                   {!b.isReceived && (
-                    <button type="button" onClick={() => toggleReceived(b)} className="btn btn-sm mr-1 iasconta-received-toggle" title="Marcar como recebido">
+                    <button type="button" aria-label={`Recebi ${b.name}`} onClick={() => toggleReceived(b)} className="btn btn-sm mr-1 iasconta-received-toggle" title="Marcar como recebido">
                       Recebi
                     </button>
                   )}
