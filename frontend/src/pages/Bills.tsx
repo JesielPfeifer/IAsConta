@@ -296,12 +296,12 @@ const filteredBills = bills.filter((b) => {
             />
           </th>
           <th className="w-1/2 @min-[900px]:w-auto">Conta</th>
-          <th className="hidden @min-[900px]:w-[70px] @min-[540px]:table-cell">Vence</th>
+          <th className="hidden @min-[900px]:w-[70px] @min-[650px]:table-cell">Vence</th>
           <th className="hidden @min-[900px]:w-[108px] @min-[780px]:table-cell">De quem</th>
           <th className="hidden @min-[900px]:w-[92px] @min-[780px]:table-cell">Parcela</th>
-          <th className="hidden @min-[900px]:w-[150px] @min-[540px]:table-cell">Situação</th>
+          <th className="hidden @min-[900px]:w-[150px] @min-[650px]:table-cell">Situação</th>
           <th className="num @min-[900px]:w-[110px]">Valor</th>
-          <th className="num hidden @min-[900px]:w-[184px] @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
+          <th className="num hidden @min-[900px]:w-[184px] @min-[650px]:table-cell"><span className="sr-only">Ações</span></th>
         </tr>
       </thead>
       <tbody>
@@ -358,20 +358,20 @@ const filteredBills = bills.filter((b) => {
                     {b.totalInstallments > 1 && <span className="@min-[780px]:hidden">, {b.currentInstallment} de {b.totalInstallments}</span>}
                   </span>
                 </span>
-                <span className="mt-1 flex items-center gap-2 whitespace-nowrap text-[15px] text-ink-2 @min-[540px]:hidden">
+                <span className="mt-1 flex items-center gap-2 whitespace-nowrap text-[15px] text-ink-2 @min-[650px]:hidden">
                   {b.isPaid && <span>{dayjs(b.dueDate).format('DD/MM')}</span>}
                   {status}
                 </span>
-                <span className="mt-2 flex items-center gap-4 @min-[540px]:hidden">
+                <span className="mt-2 flex items-center gap-4 @min-[650px]:hidden">
                   {!b.isPaid && <button type="button" aria-label={`Paguei ${b.name}`} onClick={() => togglePaid(b)} className={`btn btn-sm ${isOverdue ? 'btn-ink' : ''}`}>Paguei</button>}
                   {b.isPaid && <button type="button" onClick={() => togglePaid(b)} className="link py-1 text-[15px]" aria-label={`${b.name} não foi paga`}>Não paguei</button>}
                   <button type="button" onClick={() => openBillEdit(b)} className="link py-1 text-[15px]" aria-label={`Editar ${b.name}`}>Editar</button>
                 </span>
               </td>
-              <td className={`hidden @min-[540px]:table-cell ${isOverdue ? 'font-semibold text-due' : 'text-ink-2'}`}>{dayjs(b.dueDate).format('DD/MM')}</td>
+              <td className={`hidden @min-[650px]:table-cell ${isOverdue ? 'font-semibold text-due' : 'text-ink-2'}`}>{dayjs(b.dueDate).format('DD/MM')}</td>
               <td className="hidden @min-[780px]:table-cell text-ink-2"><Quem p={b.person} size={26} nome /></td>
               <td className="hidden @min-[780px]:table-cell whitespace-nowrap text-ink-2">{b.totalInstallments > 1 ? `${b.currentInstallment} de ${b.totalInstallments}` : ''}</td>
-              <td className="hidden @min-[540px]:table-cell">{status}</td>
+              <td className="hidden @min-[650px]:table-cell">{status}</td>
               <td className="num font-medium">
                 {isEditing ? (
                   <div className="flex items-center justify-end gap-1">
@@ -400,7 +400,7 @@ const filteredBills = bills.filter((b) => {
                   </button>
                 )}
               </td>
-              <td className="num hidden @min-[540px]:table-cell">
+              <td className="num hidden @min-[650px]:table-cell">
                 <span className="flex items-center justify-end gap-0.5">
                   {!b.isPaid && (
                     <button type="button" aria-label={`Paguei ${b.name}`} onClick={() => togglePaid(b)} className={`btn btn-sm mr-1 iasconta-paid-toggle ${isOverdue ? 'btn-ink' : ''}`} title="Marcar como pago">
