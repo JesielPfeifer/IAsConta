@@ -49,7 +49,7 @@ export function Compor({ placeholder = 'gastei 50 no mercado' }: { placeholder?:
   }
   return (
     <form onSubmit={aoEnviar} className="compor">
-      <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={placeholder} aria-label="Gasto ou pergunta" enterKeyHint="send" autoComplete="off" />
+      <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={placeholder} aria-label="Gasto ou pergunta" enterKeyHint="send" autoComplete="off" maxLength={2000} />
       <button type="submit" disabled={pensando || !texto.trim()} aria-label="Enviar" className="enviar"><ArrowRight className="h-5 w-5" /></button>
     </form>
   );

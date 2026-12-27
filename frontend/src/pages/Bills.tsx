@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { CalendarioMes } from '../components/Calendario';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
@@ -59,8 +60,11 @@ export default function Bills() {
   const [forecasts, setForecasts] = useState<ForecastCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [monthFilter, setMonthFilter] = useState(dayjs().month() + 1);
-  const [yearFilter, setYearFilter] = useState(dayjs().year());
+  // O calendário manda pra cá com o mês da conta em que a pessoa clicou.
+  const [endereco] = useSearchParams();
+  const mesPedido = /^\d{4}-(0[1-9]|1[0-2])$/.test(endereco.get('mes') || '') ? dayjs(`${endereco.get('mes')}-01`) : dayjs();
+  const [monthFilter, setMonthFilter] = useState(mesPedido.month() + 1);
+  const [yearFilter, setYearFilter] = useState(mesPedido.year());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteTarget, setDeleteTarget] = useState<string | string[] | null>(null);
   const [editingAmount, setEditingAmount] = useState<{ id: string; value: string } | null>(null);
@@ -250,6 +254,9 @@ const filteredBills = bills.filter((b) => {
     const billYear = dayjs(b.dueDate).year();
     return billMonth === monthFilter && billYear === yearFilter;
   });
+
+  // Conta que mudou de mês sai da tela e não pode ser apagada junto com as marcadas.
+  const marcadas = filteredBills.filter((b) => selected.has(b.id)).map((b) => b.id);
 
   const pending = filteredBills.filter((b) => !b.isPaid);
   const paid = filteredBills.filter((b) => b.isPaid);
@@ -458,10 +465,10 @@ const filteredBills = bills.filter((b) => {
         </div>
       ))}
 
-      {selected.size > 0 && (
+      {marcadas.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <span>{plural(selected.size, 'conta marcada', 'contas marcadas')}</span>
-          <button type="button" onClick={() => handleDeleteRequest(Array.from(selected))} className="btn btn-due btn-sm">Apagar</button>
+          <span>{plural(marcadas.length, 'conta marcada', 'contas marcadas')}</span>
+          <button type="button" onClick={() => handleDeleteRequest(marcadas)} className="btn btn-due btn-sm">Apagar</button>
           <button type="button" onClick={() => setSelected(new Set())} className="link text-[15px]">Desmarcar</button>
         </div>
       )}
