@@ -167,12 +167,12 @@ export default function Income() {
               onChange={() => marcarTodas(linhas)}
             />
           </th>
-          <th>De onde vem</th>
-          <th className="hidden w-[84px] @min-[540px]:table-cell">Quando</th>
-          <th className="hidden w-[120px] @min-[640px]:table-cell">De quem</th>
+          <th className="w-1/2 @min-[760px]:w-auto">De onde vem</th>
+          <th className="hidden @min-[760px]:w-[84px] @min-[540px]:table-cell">Quando</th>
+          <th className="hidden @min-[760px]:w-[120px] @min-[640px]:table-cell">De quem</th>
           {temParcela && <th className="hidden @min-[780px]:table-cell">Parcela</th>}
-          <th className="num w-[116px]">Valor</th>
-          <th className="num hidden w-[148px] @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
+          <th className="num @min-[760px]:w-[116px]">Valor</th>
+          <th className="num hidden @min-[760px]:w-[148px] @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
         </tr>
       </thead>
       <tbody>
