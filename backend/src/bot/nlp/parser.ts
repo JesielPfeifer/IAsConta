@@ -419,13 +419,16 @@ export async function processMessage(
     return { success: true, message: '' };
   }
 
+  // Sem o usuário, a API responderia com os dados do primeiro WhatsApp ligado, de qualquer conta.
+  const userQS = `?userId=${encodeURIComponent(botUserId)}`;
+
   // Comando de saldo/status/resumo
   if (/\b(saldo|status|resumo|extrato|quanto\s+resta|quanto\s+tenho|quanto\s+gastei|como\s+est(a|á)|como\s+t(a|á)|sal[aá]rio)\b/i.test(text)) {
     try {
       const [summary, byCategory, percentage] = await Promise.all([
-        callApi<any>('/api/bot/dashboard/summary', {}, 'GET'),
-        callApi<any[]>('/api/bot/dashboard/by-category', {}, 'GET'),
-        callApi<any>('/api/bot/dashboard/percentage', {}, 'GET'),
+        callApi<any>(`/api/bot/dashboard/summary${userQS}`, {}, 'GET'),
+        callApi<any[]>(`/api/bot/dashboard/by-category${userQS}`, {}, 'GET'),
+        callApi<any>(`/api/bot/dashboard/percentage${userQS}`, {}, 'GET'),
       ]);
 
       const wifeSalary = percentage?.wife?.salary ?? 0;
@@ -501,10 +504,10 @@ export async function processMessage(
       text.trim().length > 60) {
     try {
       const [summary, byCategory, percentage, last7Days] = await Promise.all([
-        callApi<any>('/api/bot/dashboard/summary', {}, 'GET').catch(() => null),
-        callApi<any[]>('/api/bot/dashboard/by-category', {}, 'GET').catch(() => []),
-        callApi<any>('/api/bot/dashboard/percentage', {}, 'GET').catch(() => null),
-        callApi<any[]>('/api/bot/dashboard/last-7-days', {}, 'GET').catch(() => []),
+        callApi<any>(`/api/bot/dashboard/summary${userQS}`, {}, 'GET').catch(() => null),
+        callApi<any[]>(`/api/bot/dashboard/by-category${userQS}`, {}, 'GET').catch(() => []),
+        callApi<any>(`/api/bot/dashboard/percentage${userQS}`, {}, 'GET').catch(() => null),
+        callApi<any[]>(`/api/bot/dashboard/last-7-days${userQS}`, {}, 'GET').catch(() => []),
       ]);
 
       const context = buildFinancialContext(summary, byCategory, percentage, last7Days);

@@ -285,6 +285,7 @@ app.post("/webhook/evolution", async (req, res) => {
                       platform: "whatsapp",
                       rawMessage: `Nubank CSV import: ${tx.description}`,
                       senderInfo: { senderId, senderName },
+                      userId: botUserId,
                     });
                     imported++;
                   } catch (e) {
@@ -313,6 +314,7 @@ app.post("/webhook/evolution", async (req, res) => {
                       platform: "whatsapp",
                       rawMessage: `Caixa PDF import: ${tx.description}`,
                       senderInfo: { senderId, senderName },
+                      userId: botUserId,
                     });
                     imported++;
                   } catch (e) {
