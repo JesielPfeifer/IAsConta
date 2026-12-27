@@ -347,7 +347,7 @@ const filteredBills = bills.filter((b) => {
               <td>
                 <input type="checkbox" aria-label={`Marcar ${b.name}`} checked={isSelected} onChange={() => toggleSelect(b.id)} />
               </td>
-              <td>
+              <td className="nome">
                 <span className={`font-semibold ${b.isPaid ? 'text-ink-2' : ''}`}>{b.name}</span>
                 <span className="flex items-center gap-1.5 text-[15px] text-ink-2">
                   <span className="@min-[780px]:hidden"><Quem p={b.person} size={20} /></span>
@@ -372,7 +372,7 @@ const filteredBills = bills.filter((b) => {
               <td className="hidden @min-[650px]:table-cell">{status}</td>
               <td className="num font-medium">
                 {isEditing ? (
-                  <div className="flex items-center justify-end gap-1">
+                  <div className="flex flex-wrap items-center justify-end gap-1 @min-[900px]:flex-nowrap">
                       <input
                         type="number"
                         step="0.01"
@@ -382,7 +382,7 @@ const filteredBills = bills.filter((b) => {
                         onKeyDown={(e) => { if (e.key === 'Enter') handleAmountSave(b.id); if (e.key === 'Escape') setEditingAmount(null); }}
                         autoFocus
                         aria-label="Novo valor"
-                        className="input !w-28 text-right"
+                        className="input !w-24 !px-3 text-right @min-[320px]:!w-28"
                       />
                       <button type="button" onClick={() => handleAmountSave(b.id)} aria-label="Salvar valor" className="icon-btn"><Check className="h-4 w-4" /></button>
                       <button type="button" onClick={() => setEditingAmount(null)} aria-label="Cancelar" className="icon-btn"><X className="h-4 w-4" /></button>

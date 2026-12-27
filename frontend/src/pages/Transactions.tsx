@@ -570,7 +570,7 @@ function TxTable({ rows, selected, onSelect, onToggleCounted, onEdit, onDelete, 
                 <input type="checkbox" aria-label={`Marcar ${t.description}`} checked={selected.has(t.id)} onChange={() => onSelect(t.id)} />
               </td>
               <td className="hidden @min-[540px]:table-cell text-ink-2">{dayjs(t.date).format('DD/MM')}</td>
-              <td>
+              <td className="nome">
                 <span className="font-medium">{t.description}</span>
                 <span className="flex items-center gap-1.5 text-[15px] text-ink-2">
                   <span className="@min-[780px]:hidden"><Quem p={t.person} size={20} /></span>
@@ -590,7 +590,7 @@ function TxTable({ rows, selected, onSelect, onToggleCounted, onEdit, onDelete, 
               <td className="hidden @min-[780px]:table-cell whitespace-nowrap text-ink-2">{parcela}</td>
               <td className={`num font-medium ${income ? 'text-paid' : ''}`}>
                 {editingAmount?.id === t.id ? (
-                  <div className="flex items-center justify-end gap-1">
+                  <div className="flex flex-wrap items-center justify-end gap-1 @min-[540px]:flex-nowrap">
                     <input
                       type="number"
                       step="0.01"
@@ -600,7 +600,7 @@ function TxTable({ rows, selected, onSelect, onToggleCounted, onEdit, onDelete, 
                       onKeyDown={(e) => { if (e.key === 'Enter') onSaveAmount(t.id); if (e.key === 'Escape') setEditingAmount(null); }}
                       autoFocus
                       aria-label="Novo valor"
-                      className="input !w-28 text-right"
+                      className="input !w-24 !px-3 text-right @min-[320px]:!w-28"
                     />
                     <button type="button" onClick={() => onSaveAmount(t.id)} aria-label="Salvar valor" className="icon-btn"><Check className="h-4 w-4" /></button>
                     <button type="button" onClick={() => setEditingAmount(null)} aria-label="Cancelar" className="icon-btn"><X className="h-4 w-4" /></button>

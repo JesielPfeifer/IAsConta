@@ -68,6 +68,7 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
+    overflow-wrap: break-word;
     background: var(--color-desk);
     color: var(--color-ink);
     font-family: var(--font-sans);
@@ -153,6 +154,7 @@
     border-top: 1px solid var(--color-line);
   }
   .dialog {
+    overflow-x: hidden;
     background: var(--color-paper);
     border-radius: 24px;
     box-shadow: 0 30px 80px -20px rgb(32 36 42 / 0.45);
@@ -332,12 +334,22 @@
     font-size: 16px;
   }
   select.input {
+    max-width: 100%;
     appearance: none;
     padding-right: 38px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f656e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-position: right 13px center;
     background-size: 17px;
     background-repeat: no-repeat;
+  }
+  /* No iPhone, o campo de data nativo soma o espaço de dentro à largura e passa da
+     folha, que aí escorrega pro lado. Com a nossa aparência ele cabe como os outros. */
+  .input:is([type='date'], [type='month']) {
+    appearance: none;
+    min-width: 0;
+  }
+  .input::-webkit-date-and-time-value {
+    text-align: left;
   }
   .input::placeholder {
     color: var(--color-muted);
@@ -671,6 +683,13 @@
     padding: 7px 10px;
     border-bottom: 1px solid var(--color-line);
     vertical-align: middle;
+  }
+  /* Nome comprido sem espaço, como o do extrato, quebra em vez de empurrar o valor. */
+  .ledger td.nome {
+    overflow-wrap: anywhere;
+  }
+  .ledger td.nome button {
+    white-space: nowrap;
   }
   .ledger th:first-child,
   .ledger td:first-child {
