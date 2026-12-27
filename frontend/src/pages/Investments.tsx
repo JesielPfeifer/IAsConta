@@ -146,7 +146,7 @@ export default function Investments() {
 
       {investments.length > 0 && (
         <Sheet title="O que guardaram por último" Icon={History} flush>
-          <table className="ledger">
+          <table className="ledger ledger-justa">
             <thead>
               <tr>
                 <th>Data</th>

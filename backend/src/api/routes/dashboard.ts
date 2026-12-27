@@ -650,7 +650,7 @@ router.get("/by-payment", async (req: Request, res: Response) => {
     const { start, end } = getMonthRange(req.query.month as string);
 
     // Bill-aware: card purchases linked to a fatura are counted once via the
-    // Bill row (paymentMethod "Fatura Cartão"), same rule as /summary.
+    // Bill row ("Fatura do cartão" ou "Contas"), same rule as /summary.
     const [transactions, bills] = await Promise.all([
       prisma.transaction.findMany({
         where: { userId: user.id, type: "EXPENSE", date: { gte: start, lt: end }, billId: null, isHidden: false },
@@ -666,7 +666,8 @@ router.get("/by-payment", async (req: Request, res: Response) => {
       byPayment[method] = (byPayment[method] || 0) + tx.amount;
     }
     for (const bill of bills) {
-      const method = "Fatura Cartão";
+      // Luz, financiamento e recorrente não são cartão.
+      const method = bill.pluggyAccountId || bill.paymentMethod ? "Fatura do cartão" : "Contas";
       byPayment[method] = (byPayment[method] || 0) + bill.amount;
     }
 
