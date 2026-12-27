@@ -103,7 +103,7 @@ export default function Goals() {
               <div className="sheet-head !flex-nowrap">
                 <Selo Icon={Target} />
                 <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-[19px] font-bold leading-tight tracking-tight">{goal.name}</h2>
+                  <h2 className="break-words text-[19px] font-bold leading-tight tracking-tight">{goal.name}</h2>
                   <p className="text-[15px]">
                     {goal.targetDate ? (monthsLeft > 0 ? `até ${nomeDoMes(dayjs(goal.targetDate).format('YYYY-MM'))}, ${monthsLeft === 1 ? 'falta 1 mês' : `faltam ${monthsLeft} meses`}` : `até ${dayjs(goal.targetDate).format('DD/MM/YYYY')}`) : 'sem data marcada'}
                   </p>
