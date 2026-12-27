@@ -14,11 +14,14 @@ import { Balao, Compor, Falas } from '../components/Conversa';
 import { Figure, Loading, Mark, Progresso, Sheet, capitalizar, nomeDoMes, quandoVence } from '../components/ui';
 import { useChat } from '../lib/chat';
 import { usePessoas } from '../lib/pessoas';
+import { useRecados, type Recado } from '../lib/recados';
 
 const reais = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-/** Quantos lançamentos a conversa mostra. O resto fica em Gastos. */
-const QUANTOS = 24;
+/** Quantas mensagens a conversa mostra. Os gastos mais antigos ficam em Gastos. */
+const QUANTOS = 40;
+
+type Item = { id: string; dia: string; hora: string; gasto?: Transaction; recado?: Recado };
 
 function dia(d: dayjs.Dayjs) {
   if (d.isSame(dayjs(), 'day')) return 'hoje';
@@ -39,6 +42,19 @@ function Gasto({ t }: { t: Transaction }) {
         <span className="money font-bold">{t.type === 'INCOME' ? '+ ' : ''}{reais(Math.abs(t.amount))}</span>
       </span>
     </Balao>
+  );
+}
+
+function RecadoBalao({ r, apagar }: { r: Recado; apagar: () => void }) {
+  const { eu, outro } = usePessoas();
+  return (
+    <div className="group relative">
+      <Balao p={r.meu ? eu : outro}><span className="whitespace-pre-wrap">{r.texto}</span></Balao>
+      <p className={`mt-1 flex items-center gap-2 text-[13.5px] text-ink-2 ${r.meu ? 'justify-end pr-10' : 'pl-10'}`}>
+        {dayjs(r.createdAt).format('HH:mm')}
+        {r.meu && <button type="button" onClick={apagar} className="underline underline-offset-2 hover:text-ink">apagar</button>}
+      </p>
+    </div>
   );
 }
 
@@ -71,14 +87,23 @@ export default function Conversa() {
   const { resumo, meta } = useResumo(mes);
   const saldo = useSaldo();
   const { falas, pensando } = useChat();
+  const { recados, apagar } = useRecados();
   const [ocupada, setOcupada] = useState('');
   const [erro, setErro] = useState('');
   const fim = useRef<HTMLDivElement>(null);
 
-  const recentes = useMemo(
-    () => [...transactions].sort((a, b) => a.date.localeCompare(b.date)).slice(-QUANTOS),
-    [transactions]
-  );
+  // Gasto tem só o dia; dentro do dia vale a hora em que ele foi anotado.
+  const recentes = useMemo(() => {
+    const itens: Item[] = [
+      ...transactions.map((t) => ({ id: t.id, dia: dayjs(t.date).format('YYYY-MM-DD'), hora: t.createdAt || t.date, gasto: t })),
+      ...recados.map((r) => ({ id: r.id, dia: dayjs(r.createdAt).format('YYYY-MM-DD'), hora: r.createdAt, recado: r })),
+    ];
+    return itens
+      .filter((i) => i.dia.startsWith(mes))
+      .sort((a, b) => a.dia.localeCompare(b.dia) || a.hora.localeCompare(b.hora))
+      .slice(-QUANTOS);
+  }, [transactions, recados, mes]);
+  const gastosNaTela = recentes.filter((i) => i.gasto).length;
   const atrasadas = contas.filter((b) => quandoVence(b.dueDate).urgencia === 'atrasada');
 
   // Dado novo só rola a tela de quem já estava no fim: quem subiu pra ler fica onde está.
@@ -86,10 +111,11 @@ export default function Conversa() {
   useEffect(() => {
     if (noFim.current) fim.current?.scrollIntoView({ block: 'end' });
   }, [recentes, atrasadas.length]);
-  // Conversar com o app sempre leva pro fim.
+  // Escrever, pro app ou pra outra pessoa, sempre leva pro fim.
+  const meuUltimo = [...recados].reverse().find((r) => r.meu)?.id;
   useEffect(() => {
-    if (falas.length > 0) fim.current?.scrollIntoView({ block: 'end' });
-  }, [falas, pensando]);
+    if (falas.length > 0 || meuUltimo) fim.current?.scrollIntoView({ block: 'end' });
+  }, [falas, pensando, meuUltimo]);
 
   async function fazer(id: string, acao: () => Promise<unknown>) {
     setOcupada(id);
@@ -153,17 +179,18 @@ export default function Conversa() {
               </Balao>
             ) : (
               <>
-                {transactions.length > recentes.length && (
+                {transactions.length > gastosNaTela && (
                   <Link to="/transactions" className="btn btn-sm self-center">Ver os {transactions.length} do mês</Link>
                 )}
-                {recentes.map((t) => {
-                  const d = dia(dayjs(t.date));
+                {recentes.map((i) => {
+                  const d = dia(dayjs(i.dia));
                   const separa = d !== ultimoDia;
                   ultimoDia = d;
                   return (
-                    <div key={t.id} className="space-y-3">
+                    <div key={i.id} className="space-y-3">
                       {separa && <p className="text-center"><span className="inline-block rounded-full bg-mark px-3.5 py-1 text-[14px] font-medium text-[#8a2b0d]">{d}</span></p>}
-                      <Gasto t={t} />
+                      {i.gasto && <Gasto t={i.gasto} />}
+                      {i.recado && <RecadoBalao r={i.recado} apagar={() => fazer(i.id, () => apagar(i.id))} />}
                     </div>
                   );
                 })}
@@ -193,7 +220,7 @@ export default function Conversa() {
           </div>
         </div>
 
-        <div className="px-3 pb-3 pt-1 md:px-6 md:pb-5"><div className="mx-auto max-w-[1280px]"><Compor /></div></div>
+        <div className="px-3 pb-3 pt-1 md:px-6 md:pb-5"><div className="mx-auto max-w-[1280px]"><Compor recados /></div></div>
       </div>
 
       <aside className="hidden w-[340px] shrink-0 space-y-3 overflow-y-auto p-4 xl:block 2xl:w-[372px] largo:w-[640px]">

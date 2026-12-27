@@ -23,6 +23,7 @@ import incomeEntryRoutes from "./api/routes/income-entries.js";
 import pluggyRoutes from "./api/routes/pluggy.js";
 import settingsRoutes from "./api/routes/settings.js";
 import casalRoutes from "./api/routes/casal.js";
+import recadosRoutes from "./api/routes/recados.js";
 import annualRoutes from "./api/routes/annual.js";
 import setupRoutes from "./api/routes/setup.js";
 import { startWhatsApp, sendMessage } from "./bot/platforms/whatsapp.js";
@@ -92,6 +93,7 @@ app.use("/api/settings", settingsRoutes);
 app.use("/api/setup", setupRoutes);
 app.use("/api/annual", annualRoutes);
 app.use("/api/casal", casalRoutes);
+app.use("/api/recados", recadosRoutes);
 
 app.post("/api/parse/nubank", upload.single("file"), async (req, res) => {
   try {

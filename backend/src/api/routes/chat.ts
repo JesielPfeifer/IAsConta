@@ -181,7 +181,7 @@ function quandoFoi(data: string, hoje: string): string {
  * "gastei 50 no mercado" vira lançamento na hora, sem passar pela IA.
  * Devolve null quando a mensagem é pergunta ou conversa.
  */
-async function anotar(user: { id: string }, login: NonNullable<Request["login"]>, mensagem: string): Promise<{ reply: string; created: boolean } | null> {
+export async function anotar(user: { id: string }, login: NonNullable<Request["login"]>, mensagem: string): Promise<{ reply: string; created: boolean } | null> {
   const hoje = hojeNoBrasil();
   const { mensagem: frase, outroGasto } = separarOutroGasto(mensagem);
   const leitura = lerLancamento(frase, hoje);

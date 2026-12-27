@@ -24,7 +24,7 @@ before(async () => {
   for (const [caminho, arquivo] of [
     ["/api/auth", "auth"], ["/api/users", "users"], ["/api/casal", "casal"], ["/api/transactions", "transactions"],
     ["/api/bills", "bills"], ["/api/goals", "goals"], ["/api/settings", "settings"], ["/api/setup", "setup"],
-    ["/api/dashboard", "dashboard"], ["/api/chat", "chat"],
+    ["/api/dashboard", "dashboard"], ["/api/chat", "chat"], ["/api/recados", "recados"],
   ]) app.use(caminho, (await import(`../src/api/routes/${arquivo}.js`)).default);
   servidor = app.listen(0);
   base = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
@@ -161,4 +161,27 @@ test("quem não está no casal continua sem ver nada", opcoes, async () => {
   assert.deepEqual(await bruno.gastos(), []);
   assert.equal((await bruno.pede("DELETE", "/api/casal")).status, 409);
   assert.equal((await new Pessoa("Sem login").pede("GET", "/api/casal")).status, 401);
+});
+
+test("recado chega na outra pessoa, e gasto escrito ali vira lançamento", opcoes, async () => {
+  const { caio, marina, codigo } = await casal();
+  const bruno = await pessoa("Bruno");
+  assert.equal((await caio.pede("POST", "/api/recados", { texto: "oi" })).status, 409);
+  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo, person: "WIFE" });
+
+  assert.equal((await marina.pede("POST", "/api/recados", { texto: "Esse mercado já é o do Natal?" })).status, 201);
+  assert.equal((await caio.pede("POST", "/api/recados", { texto: "gastei 35 na padaria" })).corpo.created, true);
+  assert.equal((await caio.pede("POST", "/api/recados", { texto: "É sim, com panetone e tudo" })).corpo.recado.meu, true);
+  assert.equal((await caio.pede("POST", "/api/recados", { texto: "   " })).status, 400);
+
+  const doCaio = (await caio.pede("GET", "/api/recados")).corpo;
+  assert.deepEqual(doCaio.map((r: any) => [r.texto, r.meu]), [["Esse mercado já é o do Natal?", false], ["É sim, com panetone e tudo", true]]);
+  assert.deepEqual((await marina.pede("GET", "/api/recados")).corpo.map((r: any) => r.meu), [true, false]);
+  assert.deepEqual((await bruno.pede("GET", "/api/recados")).corpo, []);
+  assert.deepEqual(await marina.gastos(), ["Padaria"]);
+
+  assert.equal((await caio.pede("DELETE", `/api/recados/${doCaio[0].id}`)).status, 404);
+  assert.equal((await marina.pede("DELETE", `/api/recados/${doCaio[0].id}`)).status, 200);
+  await marina.pede("DELETE", "/api/casal");
+  assert.deepEqual((await marina.pede("GET", "/api/recados")).corpo, []);
 });

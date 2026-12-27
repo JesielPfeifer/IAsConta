@@ -1,7 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useChat } from '../lib/chat';
 import { usePessoas } from '../lib/pessoas';
+import { useRecados } from '../lib/recados';
 import { Quem } from './ui';
 
 /** Um balão com a bolinha de quem falou. Quem usa o app fica sempre à direita. */
@@ -38,19 +39,69 @@ export function Falas({ larga = false }: { larga?: boolean }) {
   );
 }
 
-export function Compor({ placeholder = 'gastei 50 no mercado' }: { placeholder?: string }) {
+/**
+ * Campo de escrever. Com `recados`, dá pra escolher se a mensagem é para a outra
+ * pessoa ou para o app; "gastei 50 no mercado" é anotado nos dois casos.
+ */
+export function Compor({ recados = false }: { recados?: boolean }) {
   const { enviar, pensando } = useChat();
+  const { juntos, mandar } = useRecados();
+  const { nomeOutro } = usePessoas();
   const [texto, setTexto] = useState('');
-  function aoEnviar(e: FormEvent) {
+  const [proApp, setProApp] = useState(false);
+  const [mandando, setMandando] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const idAviso = useId();
+  const paraOutro = recados && juntos && !proApp;
+  const ocupado = pensando || mandando;
+
+  async function aoEnviar(e: FormEvent) {
     e.preventDefault();
-    if (!texto.trim() || pensando) return;
-    enviar(texto);
-    setTexto('');
+    const mensagem = texto.trim();
+    if (!mensagem || ocupado) return;
+    setAviso('');
+    if (!paraOutro) {
+      setTexto('');
+      enviar(mensagem);
+      return;
+    }
+    setMandando(true);
+    try {
+      const r = await mandar(mensagem);
+      setTexto('');
+      if (r.reply) setAviso(r.reply);
+    } catch (err) {
+      // O texto fica no campo: ninguém perde o que escreveu.
+      setAviso((err as Error).message);
+    } finally {
+      setMandando(false);
+    }
   }
+
   return (
-    <form onSubmit={aoEnviar} className="compor">
-      <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={placeholder} aria-label="Gasto ou pergunta" enterKeyHint="send" autoComplete="off" />
-      <button type="submit" disabled={pensando || !texto.trim()} aria-label="Enviar" className="enviar"><ArrowRight className="h-5 w-5" /></button>
+    <form onSubmit={aoEnviar}>
+      {recados && juntos && (
+        <div className="mb-2 flex items-center gap-3">
+          <div className="seg" role="group" aria-label="Pra quem é a mensagem">
+            <button type="button" aria-pressed={!proApp} onClick={() => setProApp(false)} className={proApp ? '' : 'on'}>Pra {nomeOutro}</button>
+            <button type="button" aria-pressed={proApp} onClick={() => setProApp(true)} className={proApp ? 'on' : ''}>Pro app</button>
+          </div>
+          {aviso && <p id={idAviso} role="status" className="min-w-0 text-[15px] text-ink-2">{aviso}</p>}
+        </div>
+      )}
+      <div className="compor">
+        <input
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          placeholder={paraOutro ? `Recado pra ${nomeOutro}, ou um gasto` : 'gastei 50 no mercado'}
+          aria-label={paraOutro ? `Recado pra ${nomeOutro}, ou um gasto` : 'Gasto ou pergunta'}
+          aria-describedby={aviso ? idAviso : undefined}
+          maxLength={1000}
+          enterKeyHint="send"
+          autoComplete="off"
+        />
+        <button type="submit" disabled={ocupado || !texto.trim()} aria-label="Enviar" className="enviar"><ArrowRight className="h-5 w-5" /></button>
+      </div>
     </form>
   );
 }
