@@ -60,6 +60,10 @@
 [data-cor='atraso'] { --c: #c3203a; --c-on: #ffffff; --c-soft: #fbccd2; --c-deep: #a3152c; }
 
 @layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #c9bbb4 transparent;
+  }
   html {
     -webkit-text-size-adjust: 100%;
   }
@@ -784,6 +788,31 @@
   }
   .semana-dia {
     padding: 5px 2px;
+  }
+}
+
+/* Tabela de muitos valores em celular estreito: aperta o espaço antes de sair do bloco. */
+@container (max-width: 350px) {
+  .ledger-justa th,
+  .ledger-justa td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+}
+@container (max-width: 325px) {
+  .ledger-justa th,
+  .ledger-justa td {
+    padding-left: 3px;
+    padding-right: 3px;
+    font-size: 14px;
+  }
+}
+@container (max-width: 290px) {
+  .ledger-justa th,
+  .ledger-justa td {
+    padding-left: 2px;
+    padding-right: 2px;
+    font-size: 12.5px;
   }
 }
 
