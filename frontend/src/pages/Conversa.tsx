@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Target } from 'lucide-react';
 import dayjs from 'dayjs';
 import { api } from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useCombinado } from '../hooks/useCombinado';
 import { PLUGGY_POLL_MS, usePluggyAutoSync } from '../hooks/usePluggyAutoSync';
+import { useSaldo } from '../hooks/useSaldo';
 import { useTransactions, type Transaction } from '../hooks/useTransactions';
-import { Combinado } from '../components/Lateral';
+import { CalendarioMes, Semana } from '../components/Calendario';
 import { Balao, Compor, Falas } from '../components/Conversa';
-import { Figure, Loading, Progresso, nomeDoMes, quandoVence } from '../components/ui';
+import { Figure, Loading, Mark, Progresso, Sheet, capitalizar, nomeDoMes, quandoVence } from '../components/ui';
 import { useChat } from '../lib/chat';
 import { usePessoas } from '../lib/pessoas';
 
@@ -65,8 +67,9 @@ export default function Conversa() {
   const mes = dayjs().format('YYYY-MM');
   const pessoas = usePessoas();
   const { transactions, loading } = useTransactions({ month: mes });
-  const { contas, pronto, erro: erroContas, pagar, passar } = useCombinado();
+  const { contas, todas, pronto, erro: erroContas, pagar, passar } = useCombinado();
   const { resumo, meta } = useResumo(mes);
+  const saldo = useSaldo();
   const { falas, pensando } = useChat();
   const [ocupada, setOcupada] = useState('');
   const [erro, setErro] = useState('');
@@ -108,23 +111,40 @@ export default function Conversa() {
   let ultimoDia = '';
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-end justify-between gap-4 border-b border-line px-4 pb-4 pt-5 md:min-h-[92px] md:px-14 md:pb-5">
-          <div>
+      <div className="flex min-w-0 flex-1 flex-col bg-mark-soft">
+        <header className="flex items-center justify-between gap-4 bg-ela px-4 py-3 md:px-6">
+          <div className="flex items-center gap-3">
+            <span className="md:hidden"><Mark size={46} /></span>
+            <div>
             <h1 className="h-page">{pessoas.nomeOutro} e tu</h1>
-            {resumo && <p className="text-[15px] text-ink-2 xl:hidden">{resumo.balance < 0 ? 'faltam' : 'sobram'} {reais(Math.abs(resumo.balance))}</p>}
+            </div>
           </div>
-          <span className="text-ink-2">{nomeDoMes(mes, false)}</span>
+          <span className="font-medium">{capitalizar(nomeDoMes(mes, false))}</span>
         </header>
 
+        {(resumo || saldo.bancos.length > 0) && (
+          <div data-cor="casa" className="flex shrink-0 items-center justify-between gap-3 bg-[var(--c)] px-4 py-2.5 text-white md:px-6 xl:hidden">
+            {saldo.bancos.length > 0 && (
+              <p><span className="block text-[13px] leading-tight text-white/80">No banco agora</span><span className="money text-[26px] font-bold leading-tight tracking-tight">{reais(saldo.total)}</span></p>
+            )}
+            {resumo && (
+              <p className={saldo.bancos.length > 0 ? 'text-right' : ''}><span className="block text-[13px] leading-tight text-white/80">{resumo.balance < 0 ? 'Faltam no mês' : 'Sobram no mês'}</span><span className="money text-[17px] font-semibold">{reais(Math.abs(resumo.balance))}</span></p>
+            )}
+          </div>
+        )}
+
+        {pronto && (todas.length > 0 || !erroContas) && (
+          <div className="shrink-0 px-3 pb-1 pt-3 md:px-6 md:pt-4"><div className="mx-auto max-w-[1280px]"><Semana contas={todas} /></div></div>
+        )}
+
         <div
-          className="min-h-0 flex-1 overflow-y-auto px-4 md:px-14"
+          className="esmaece min-h-0 flex-1 overflow-y-auto px-3 md:px-6"
           onScroll={(e) => {
             const el = e.currentTarget;
             noFim.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
           }}
         >
-          <div className="mx-auto flex min-h-full max-w-[920px] flex-col justify-end gap-3 py-6">
+          <div className="mx-auto flex min-h-full max-w-[1280px] flex-col justify-end gap-2.5 py-4">
             {loading && transactions.length === 0 ? <Loading /> : recentes.length === 0 ? (
               <Balao app larga>
                 <span className="block font-semibold">{nomeDoMes(mes, false).replace(/^./, (l) => l.toUpperCase())} ainda tá em branco.</span>
@@ -142,7 +162,7 @@ export default function Conversa() {
                   ultimoDia = d;
                   return (
                     <div key={t.id} className="space-y-3">
-                      {separa && <p className="pt-2 text-center text-[15px] text-ink-2">{d}</p>}
+                      {separa && <p className="text-center"><span className="inline-block rounded-full bg-mark px-3.5 py-1 text-[14px] font-medium text-[#8a2b0d]">{d}</span></p>}
                       <Gasto t={t} />
                     </div>
                   );
@@ -155,11 +175,11 @@ export default function Conversa() {
               const minha = b.person === pessoas.eu;
               const delaOuDele = b.person === pessoas.outro;
               return (
-                <div key={b.id} className="balao balao-app balao-esq !max-w-none !p-5">
+                <div key={b.id} className="balao balao-esq border-2 border-due-solid bg-paper !max-w-none">
                   <p className="text-[18px] font-semibold">{b.name} {texto}.</p>
                   <p className="text-ink-2">{reais(b.amount)}{minha ? ', e tá contigo.' : delaOuDele ? `, e tá com ${pessoas.nomeOutro}.` : ', da casa.'}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" disabled={ocupada === b.id} onClick={() => fazer(b.id, () => pagar(b.id))} className="btn btn-due-solid">Paguei</button>
+                    <button type="button" disabled={ocupada === b.id} onClick={() => fazer(b.id, () => pagar(b.id))} className="btn btn-ink">Paguei</button>
                     <button type="button" disabled={ocupada === b.id} onClick={() => fazer(b.id, () => passar(b.id, delaOuDele ? pessoas.eu : pessoas.outro))} className="btn">
                       {delaOuDele ? 'Deixa comigo' : `Passar pra ${pessoas.nomeOutro}`}
                     </button>
@@ -173,42 +193,48 @@ export default function Conversa() {
           </div>
         </div>
 
-        <div className="px-3 pb-3 pt-1 md:px-14 md:pb-6"><div className="mx-auto max-w-[920px]"><Compor /></div></div>
+        <div className="px-3 pb-3 pt-1 md:px-6 md:pb-5"><div className="mx-auto max-w-[1280px]"><Compor /></div></div>
       </div>
 
-      <aside className="hidden w-[340px] shrink-0 overflow-y-auto border-l border-line px-9 py-9 xl:block 2xl:w-[372px]">
-        {resumo && (
-          <>
-            <p className="text-ink-2">{resumo.balance < 0 ? 'Faltam' : 'Sobram'}</p>
-            <Figure value={Math.abs(resumo.balance)} large />
-          </>
-        )}
-        {porPessoa && (
-          <div className="mt-7 space-y-6">
-            {porPessoa.map((x) => {
-              const sobra = x.income - x.expense;
-              const pct = x.income > 0 ? Math.min(Math.max((sobra / x.income) * 100, 0), 100) : 0;
-              return (
-                <div key={x.p}>
-                  <p className="flex justify-between gap-3 font-semibold"><span className="truncate">{x.nome}</span><span className="money">{reais(sobra)}</span></p>
-                  <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-line">
-                    <div className={`h-full rounded-full ${x.p === 'WIFE' ? 'bg-coral' : 'bg-band'}`} style={{ width: `${pct}%` }} />
+      <aside className="hidden w-[340px] shrink-0 space-y-3 overflow-y-auto p-4 xl:block 2xl:w-[372px] largo:w-[640px]">
+        <section className="cell cell-forte !p-5" data-cor="casa">
+          {saldo.bancos.length > 0 && (
+            <div className="mb-3 border-b border-white/20 pb-3">
+              <p className="cell-label">No banco agora</p>
+              <Figure value={saldo.total} large />
+            </div>
+          )}
+          {resumo && (
+            <>
+              <p className="cell-label">{resumo.balance < 0 ? 'Faltam' : 'Sobram'} em {nomeDoMes(mes, false)}</p>
+              <Figure value={Math.abs(resumo.balance)} large={saldo.bancos.length === 0} />
+            </>
+          )}
+          {porPessoa && (
+            <div className="mt-4 space-y-3.5">
+              {porPessoa.map((x) => {
+                const sobra = x.income - x.expense;
+                const pct = x.income > 0 ? Math.min(Math.max((sobra / x.income) * 100, 0), 100) : 0;
+                return (
+                  <div key={x.p}>
+                    <p className="flex justify-between gap-3 font-semibold"><span className="truncate">{x.nome}</span><span className="money">{reais(sobra)}</span></p>
+                    <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-white/20">
+                      <div className={`h-full rounded-full ${x.p === 'WIFE' ? 'bg-coral' : 'bg-white'}`} style={{ width: `${pct}%` }} />
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        <div className="mt-8 border-t border-line pt-6">
-          <h2 className="h-sheet mb-4">Combinado</h2>
-          {pronto && <Combinado contas={contas} erro={erroContas} />}
-        </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+        {pronto && (erroContas && todas.length === 0
+          ? <p className="note note-due">Não deu pra buscar as contas agora.</p>
+          : <CalendarioMes mes={mes} contas={todas} semLista />)}
         {meta && (
-          <div className="mt-8 border-t border-line pt-6">
-            <p className="flex justify-between gap-3 text-[18px] font-semibold"><span className="truncate">{meta.name}</span><span>{Math.round((meta.savedAmount / meta.totalAmount) * 100)}%</span></p>
-            <Progresso value={(meta.savedAmount / meta.totalAmount) * 100} label={`${meta.name}, quanto já juntaram`} className="mt-3" />
-            <p className="mt-2.5 text-[15px] text-ink-2">faltam {reais(meta.totalAmount - meta.savedAmount)}</p>
-          </div>
+          <Sheet title={meta.name} note={`${Math.round((meta.savedAmount / meta.totalAmount) * 100)}%`} cor="meta" Icon={Target}>
+            <Progresso value={(meta.savedAmount / meta.totalAmount) * 100} label={`${meta.name}, quanto já juntaram`} />
+            <p className="mt-2 text-[15px] text-ink-2">faltam {reais(meta.totalAmount - meta.savedAmount)}</p>
+          </Sheet>
         )}
       </aside>
     </div>

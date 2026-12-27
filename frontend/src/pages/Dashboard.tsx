@@ -1,6 +1,9 @@
 import { useCallback, useState, useEffect } from 'react';
+import { CalendarRange, ChartNoAxesColumn, CreditCard, HandCoins, Hourglass, Landmark, ReceiptText, Scissors, ShoppingBasket } from 'lucide-react';
+import { CalendarioMes } from '../components/Calendario';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useDashboard } from '../hooks/useDashboard';
+import { useSaldo, type Banco as ContasDoBanco } from '../hooks/useSaldo';
 import { useTransactions } from '../hooks/useTransactions';
 import { Link } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -9,7 +12,7 @@ import TransactionForm from '../components/TransactionForm';
 import { usePessoas } from '../lib/pessoas';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { usePluggyLastSync } from '../hooks/usePluggyAutoSync';
-import { BarList, Cell, Empty, Figure, Loading, MonthStepper, PageHead, Sheet, Situacao, juntar, nomeDoMes } from '../components/ui';
+import { BarList, Cell, Empty, Figure, Loading, MonthStepper, PageHead, Selo, Sheet, Situacao, juntar, nomeDoMes, plural } from '../components/ui';
 
 const MES_ABREV: Record<string, string> = {
   '01': 'jan', '02': 'fev', '03': 'mar', '04': 'abr', '05': 'mai', '06': 'jun',
@@ -32,6 +35,7 @@ interface Bill {
   dueDate: string;
   categoryName?: string;
   categoryId?: string;
+  person: string | null;
 }
 
 export default function Dashboard() {
@@ -104,24 +108,7 @@ export default function Dashboard() {
   const [endingInst, setEndingInst] = useState<any>(null);
   const [endingInstError, setEndingInstError] = useState(false);
   const [loadingExtras, setLoadingExtras] = useState(true);
-  const [accountBanks, setAccountBanks] = useState<any[]>([]);
-  const [accountTotal, setAccountTotal] = useState(0);
-  const [accountsLoading, setAccountsLoading] = useState(true);
-
-  useEffect(() => {
-    const loadBalances = async () => {
-      try {
-        const data = await api<any>('/api/pluggy/accounts');
-        setAccountBanks(Array.isArray(data?.banks) ? data.banks : []);
-        setAccountTotal(data?.total ?? 0);
-      } catch {
-        // silent — sem banco conectado ou Pluggy indisponível
-      } finally {
-        setAccountsLoading(false);
-      }
-    };
-    loadBalances();
-  }, []);
+  const { bancos, total: totalNoBanco, carregando: buscandoSaldo } = useSaldo();
 
   const loadExtras = useCallback(async () => {
       try {
@@ -205,49 +192,45 @@ export default function Dashboard() {
   const faltaPagar = monthBills.filter((b) => !b.isPaid).length;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {onboarding}
       <PageHead
         title="Mês"
         beside={<MonthStepper value={month} onChange={setMonth} />}
-        note={lastSync ? `Última conferida no banco: ${dayjs(lastSync).format('DD/MM [às] HH:mm')}` : undefined}
       >
-        <button type="button" onClick={() => setAnotando(true)} className="btn btn-ink">Anotar gasto</button>
+        <button type="button" onClick={() => setAnotando(true)} className="btn btn-ink max-md:hidden">Anotar gasto</button>
       </PageHead>
 
-      {/* O mês em um boleto */}
-      <section className="iasconta-summary-cards">
-        <div className="cells grid-cols-2 lg:grid-cols-4">
-          <Cell label={balance >= 0 ? (mesAtual ? 'Sobram' : 'Sobraram') : (mesAtual ? 'Faltam' : 'Faltaram')}>
-            <Figure value={Math.abs(balance)} className={balance < 0 ? 'text-due' : ''} />
-          </Cell>
-          <Cell label="Entrou">
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] ">
+        <Banco
+          bancos={bancos}
+          total={totalNoBanco}
+          carregando={buscandoSaldo}
+          conferido={lastSync ? dayjs(lastSync).format('DD/MM [às] HH:mm') : ''}
+          usado={balanceUsed > 0.005 ? `${formatCurrency(balanceUsed)} das contas do mês saíram do saldo que já estava no banco${balanceUsedEstimated ? ' (estimativa)' : ''}.` : ''}
+        />
+        <section className="cells grid-cols-2 iasconta-summary-cards">
+          <Cell cor="entrada" label="Entrou" hint={incomeTx.length > 0 ? plural(incomeTx.length, 'entrada', 'entradas') : undefined}>
             <Figure value={totalIncome} />
           </Cell>
-          <Cell label="Saiu" hint={semBills ? undefined : saiuDetalhe}>
+          <Cell cor="gasto" label="Saiu" hint={semBills ? undefined : saiuDetalhe}>
             <Figure value={totalExpense} />
           </Cell>
-          <Cell label="No cartão de crédito">
+          <Cell
+            cor={balance < 0 ? 'atraso' : 'casa'}
+            label={balance >= 0 ? (mesAtual ? 'Sobram' : 'Sobraram') : (mesAtual ? 'Faltam' : 'Faltaram')}
+            className="iasconta-month-compare"
+            hint={comparison && (comparison.diffExpense === 0
+              ? `mesmo gasto de ${mesAnterior}`
+              : `${String(Math.abs(comparison.diffPercent)).replace('.', ',')}% ${comparison.diffExpense < 0 ? 'menos' : 'mais'} gasto que em ${mesAnterior}, quando saíram ${formatCurrency(comparison.previous.expense)}`)}
+          >
+            <Figure value={Math.abs(balance)} />
+          </Cell>
+          <Cell cor="conta" label="No cartão de crédito" hint="compras que vão pra fatura">
             <Figure value={creditCardTotal} />
           </Cell>
-        </div>
-        {comparison && (
-          <p className="mt-5 iasconta-month-compare">
-            {comparison.diffExpense === 0 ? (
-              `Vocês gastaram o mesmo que em ${mesAnterior}.`
-            ) : (
-              <>
-                Vocês gastaram{' '}
-                <strong className={comparison.diffExpense < 0 ? 'text-paid' : 'text-warn'}>
-                  {String(Math.abs(comparison.diffPercent)).replace('.', ',')}% {comparison.diffExpense < 0 ? 'a menos' : 'a mais'}
-                </strong>{' '}
-                que em {mesAnterior}, quando saíram {formatCurrency(comparison.previous.expense)} e entraram{' '}
-                {formatCurrency(comparison.previous.income)}.
-              </>
-            )}
-          </p>
-        )}
-      </section>
+        </section>
+      </div>
 
       {/* PIX/DOC recebidos que ainda não viraram receita */}
       {pixReceived.length > 0 && !pixReceiptDismissed && (
@@ -276,8 +259,12 @@ export default function Dashboard() {
         </section>
       )}
 
-      <div className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-2">
+      <div className="mosaico mosaico-4">
+        <CalendarioMes mes={month} contas={bills} semLista />
+
         <Sheet
+          cor="conta"
+          Icon={ReceiptText}
           title="Contas do mês"
           note={monthBills.length > 0 ? (faltaPagar === 0 ? 'tudo pago' : `${faltaPagar === 1 ? 'falta' : 'faltam'} ${faltaPagar} de ${monthBills.length}`) : undefined}
           flush
@@ -287,22 +274,23 @@ export default function Dashboard() {
               <thead>
                 <tr>
                   <th>Conta</th>
-                  <th className="hidden sm:table-cell">Vence</th>
-                  <th>Situação</th>
+                  <th className="hidden @min-[440px]:table-cell">Vence</th>
+                  <th className="hidden @min-[440px]:table-cell">Situação</th>
                   <th className="num">Valor</th>
                 </tr>
               </thead>
               <tbody>
-                {monthBills.map((bill) => (
+                {[...monthBills].sort((a, b) => Number(a.isPaid) - Number(b.isPaid) || a.dueDate.localeCompare(b.dueDate)).map((bill) => (
                   <tr key={bill.id}>
                     <td>
                       <span className="font-medium">{bill.name}</span>
                       {bill.categoryName && bill.categoryName !== '-' && (
-                        <span className="block text-[14.5px] text-ink-2">{bill.categoryName}</span>
+                        <span className="block text-[15px] text-ink-2">{bill.categoryName}</span>
                       )}
+                      <span className="mt-1 block @min-[440px]:hidden"><Situacao paga={bill.isPaid} vence={bill.dueDate} /></span>
                     </td>
-                    <td className="hidden sm:table-cell text-ink-2">{dayjs(bill.dueDate).format('DD/MM')}</td>
-                    <td><Situacao paga={bill.isPaid} vence={bill.dueDate} /></td>
+                    <td className="hidden @min-[440px]:table-cell text-ink-2">{dayjs(bill.dueDate).format('DD/MM')}</td>
+                    <td className="hidden @min-[440px]:table-cell"><Situacao paga={bill.isPaid} vence={bill.dueDate} /></td>
                     <td className="num">{formatCurrency(bill.amount)}</td>
                   </tr>
                 ))}
@@ -310,8 +298,8 @@ export default function Dashboard() {
               <tfoot>
                 <tr>
                   <td>Total</td>
-                  <td className="hidden sm:table-cell" />
-                  <td />
+                  <td className="hidden @min-[440px]:table-cell" />
+                  <td className="hidden @min-[440px]:table-cell" />
                   <td className="num">{formatCurrency(monthBills.reduce((s, b) => s + b.amount, 0))}</td>
                 </tr>
               </tfoot>
@@ -322,6 +310,8 @@ export default function Dashboard() {
         </Sheet>
 
         <Sheet
+          cor="gasto"
+          Icon={ShoppingBasket}
           title="Gastos do dia a dia"
           note={variableExpenses.length > 10 ? `10 de ${variableExpenses.length}` : undefined}
           flush
@@ -341,7 +331,7 @@ export default function Dashboard() {
                     <td className="text-ink-2">{dayjs(t.date).format('DD/MM')}</td>
                     <td>
                       <span className="font-medium">{t.description}</span>
-                      {t.categoryName && <span className="block text-[14.5px] text-ink-2">{t.categoryName}</span>}
+                      {t.categoryName && <span className="block text-[15px] text-ink-2">{t.categoryName}</span>}
                     </td>
                     <td className="num">{formatCurrency(Math.abs(t.amount))}</td>
                   </tr>
@@ -359,7 +349,7 @@ export default function Dashboard() {
           )}
         </Sheet>
 
-        <Sheet title="Pra onde foi">
+        <Sheet title="Pra onde foi" cor="gasto" Icon={ChartNoAxesColumn}>
           {byCategory.length > 0 ? (
             <BarList
               format={formatCurrency}
@@ -374,8 +364,7 @@ export default function Dashboard() {
           )}
         </Sheet>
 
-        <div className="space-y-10">
-          <Sheet title="De onde veio" flush>
+          <Sheet title="De onde veio" cor="entrada" Icon={HandCoins} flush>
             {incomeTx.length > 0 ? (
               <table className="ledger">
                 <thead>
@@ -391,7 +380,7 @@ export default function Dashboard() {
                       <td className="text-ink-2">{dayjs(t.date).format('DD/MM')}</td>
                       <td>
                         <span className="font-medium">{t.description}</span>
-                        <span className="block text-[14.5px] text-ink-2">{pessoas.nome(t.person)}</span>
+                        <span className="block text-[15px] text-ink-2">{pessoas.nome(t.person)}</span>
                       </td>
                       <td className="num text-paid">{formatCurrency(Math.abs(t.amount))}</td>
                     </tr>
@@ -409,60 +398,15 @@ export default function Dashboard() {
             )}
           </Sheet>
 
-          <Sheet title="Como pagaram">
+          <Sheet title="Como pagaram" cor="casa">
             {byPaymentData.length > 0 ? (
               <BarList format={formatCurrency} rows={byPaymentData.map((p) => ({ label: p.method, value: p.total }))} />
             ) : (
               <Empty>Nenhum pagamento neste mês.</Empty>
             )}
           </Sheet>
-        </div>
-      </div>
 
-      <Sheet
-        title="No banco agora"
-        note={accountBanks.length > 0 ? <span className="money">{formatCurrency(accountTotal)} no total</span> : undefined}
-        flush={accountsLoading || accountBanks.length > 0}
-      >
-        {accountsLoading ? (
-          <Loading label="Perguntando o saldo ao banco" />
-        ) : accountBanks.length === 0 ? (
-          <p className="text-ink-2">
-            Conecta o banco pra ver o saldo aqui. <Link to="/setup" className="link">Conectar um banco</Link>
-          </p>
-        ) : (
-          <>
-            <div className="cells border-t border-line md:grid-cols-2 border-t border-line pt-5">
-              {accountBanks.map((b) => (
-                <Cell
-                  key={b.itemId}
-                  label={b.bank}
-                  hint={b.accounts.length > 1 || b.accounts[0]?.name ? (
-                    <>
-                      {b.accounts.map((a: any) => (
-                        <span key={a.id} className="flex justify-between gap-3">
-                          <span className="truncate">{a.name}{a.number ? ` (${a.number})` : ''}</span>
-                          <span className="money">{formatCurrency(a.balance)}</span>
-                        </span>
-                      ))}
-                    </>
-                  ) : undefined}
-                >
-                  <Figure value={b.total} />
-                </Cell>
-              ))}
-            </div>
-            {balanceUsed > 0.005 && (
-              <p className="strip">
-                {formatCurrency(balanceUsed)} das contas do mês saíram do saldo que já estava no banco
-                {balanceUsedEstimated ? ' (estimativa)' : ''}.
-              </p>
-            )}
-          </>
-        )}
-      </Sheet>
-
-      <Sheet title="Prestações acabando" flush>
+      <Sheet title="Prestações acabando" cor="conta" flush>
         {endingInstError ? (
           <Empty>Não deu pra carregar as prestações. Recarrega a página pra tentar de novo.</Empty>
         ) : endingInst && (endingInst.endingSoon?.length ?? 0) > 0 ? (
@@ -504,21 +448,20 @@ export default function Dashboard() {
         )}
       </Sheet>
 
-      <div className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-2">
         {yearAnalysis && (
-          <Sheet title={`Como foi ${dayjs().year()} até aqui`} flush>
-            <div className="cells border-t border-line grid-cols-2 pt-5">
-              <Cell label="Mês mais caro" hint={yearAnalysis.worstMonth[0]}><Figure value={yearAnalysis.worstMonth[1]} /></Cell>
-              <Cell label="Mês mais barato" hint={yearAnalysis.bestMonth[0]}><Figure value={yearAnalysis.bestMonth[1]} /></Cell>
-              <Cell label="Onde mais gastaram" hint={yearAnalysis.topCategory[0]}><Figure value={yearAnalysis.topCategory[1]} /></Cell>
-              <Cell label="Em média, por mês"><Figure value={yearAnalysis.avgPerMonth} /></Cell>
+          <Sheet title={`Como foi ${dayjs().year()} até aqui`} cor="casa">
+            <div className="cells grid-cols-2">
+              <Cell cor="gasto" label="Mês mais caro" hint={yearAnalysis.worstMonth[0]}><Figure value={yearAnalysis.worstMonth[1]} /></Cell>
+              <Cell cor="gasto" label="Mês mais barato" hint={yearAnalysis.bestMonth[0]}><Figure value={yearAnalysis.bestMonth[1]} /></Cell>
+              <Cell cor="gasto" label="Onde mais gastaram" hint={yearAnalysis.topCategory[0]}><Figure value={yearAnalysis.topCategory[1]} /></Cell>
+              <Cell cor="ajuste" label="Em média, por mês"><Figure value={yearAnalysis.avgPerMonth} /></Cell>
             </div>
           </Sheet>
         )}
 
         {tip && (
-          <Sheet title="Onde dá pra cortar" note="sugestão da IA" className="iasconta-ai-tip">
-            <p className="text-[17px] leading-relaxed">{tip.tip}</p>
+          <Sheet title="Onde dá pra cortar" note="sugestão da IA" cor="conversa" Icon={Scissors} className="iasconta-ai-tip">
+            <p className="leading-relaxed">{tip.tip}</p>
             {tip.topCategories.length > 0 && (
               <p className="mt-4 text-sm text-ink-2">
                 Onde mais foi dinheiro este mês: {tip.topCategories.map((c) => `${c.name} (${formatCurrency(c.total)})`).join(', ')}.
@@ -538,5 +481,49 @@ export default function Dashboard() {
         />
       )}
     </div>
+  );
+}
+
+/** O saldo, a primeira coisa da tela e a única em bloco cheio. */
+function Banco({ bancos, total, carregando, conferido, usado }: {
+  bancos: ContasDoBanco[];
+  total: number;
+  carregando: boolean;
+  conferido: string;
+  usado: string;
+}) {
+  return (
+    <section className="cell cell-forte flex flex-col !p-5" data-cor="casa" aria-label="No banco agora">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2.5 text-[17px] font-bold"><Selo Icon={Landmark} cor="conversa" /><span>No banco agora</span></h2>
+        {conferido && <span className="text-[14px] text-white/80">{conferido}</span>}
+      </div>
+      {carregando ? (
+        <p className="py-6 text-white/80" role="status">Perguntando o saldo ao banco</p>
+      ) : bancos.length === 0 ? (
+        <div className="mt-3 space-y-3">
+          <p className="text-white/85">Conecta o banco pra ver o saldo aqui, sem precisar abrir o app dele.</p>
+          <Link to="/setup" className="btn btn-sm">Conectar um banco</Link>
+        </div>
+      ) : (
+        <>
+          <p className="mt-2"><Figure value={total} large className={total < 0 ? 'text-[#ff9fae]' : ''} /></p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {bancos.map((b) => (
+              <li key={b.itemId} className="min-w-0 flex-1 basis-[210px] rounded-xl bg-white/10 px-3 py-2">
+                <p className="flex justify-between gap-3 font-semibold"><span className="truncate">{b.bank}</span><span className="money">{formatCurrency(b.total)}</span></p>
+                {(b.accounts.length > 1 || b.accounts[0]?.name) && b.accounts.map((a) => (
+                  <p key={a.id} className="flex justify-between gap-3 text-[14px] text-white/80">
+                    <span className="truncate">{a.name}{a.number ? ` (${a.number})` : ''}</span>
+                    {b.accounts.length > 1 && <span className="money">{formatCurrency(a.balance)}</span>}
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+          {usado && <p className="mt-2.5 text-[14px] text-white/80">{usado}</p>}
+        </>
+      )}
+    </section>
   );
 }

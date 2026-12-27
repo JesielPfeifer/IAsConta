@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeftRight, CalendarDays, ChevronRight, CircleHelp, HandCoins, House, Settings, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import InstalarApp from '../components/InstalarApp';
-import { PageHead } from '../components/ui';
+import { PageHead, Selo, corDaTela } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 
 const ITENS: { to: string; nome: string; sobre: string; Icon: LucideIcon; soNoCelular?: boolean }[] = [
@@ -25,24 +25,24 @@ export default function Mais() {
     }
   }
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <PageHead title="Mais" />
-      <ul className="!mt-0">
+      <ul className="grid gap-2 md:grid-cols-2 largo:grid-cols-3">
         {ITENS.map(({ to, nome, sobre, Icon, soNoCelular }) => (
           <li key={to} className={soNoCelular ? 'md:hidden' : ''}>
-            <Link to={to} className="flex items-center gap-4 border-b border-line py-4 hover:bg-desk">
-              <Icon className="ml-1 h-[22px] w-[22px] shrink-0" strokeWidth={1.9} />
+            <Link to={to} className="flex items-center gap-3.5 rounded-2xl px-4 py-3 text-[var(--c-deep)] bg-[var(--c-soft)] hover:ring-2 hover:ring-[var(--c)]" data-cor={corDaTela(to)}>
+              <Selo Icon={Icon} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[17px] font-semibold leading-tight">{nome}</span>
-                <span className="block text-[15px] text-ink-2">{sobre}</span>
+                <span className="block text-[15px]">{sobre}</span>
               </span>
-              <ChevronRight className="h-5 w-5 shrink-0 text-ink-2" />
+              <ChevronRight className="h-5 w-5 shrink-0" />
             </Link>
           </li>
         ))}
       </ul>
       <InstalarApp />
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="card flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="truncate font-semibold">{user?.name}</p>
           <p className="truncate text-[15px] text-ink-2">{user?.email}</p>

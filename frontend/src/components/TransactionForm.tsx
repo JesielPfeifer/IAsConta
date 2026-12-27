@@ -137,7 +137,7 @@ export default function TransactionForm({ transaction, onSave, onClose }: Props)
   }
 
   return (
-    <Dialog title={isEditing ? 'Corrigir lançamento' : isExpense ? 'O que vocês gastaram?' : 'O que entrou?'} onClose={onClose} width="max-w-lg">
+    <Dialog cor={form.type === 'INCOME' ? 'entrada' : 'gasto'} title={isEditing ? 'Corrigir lançamento' : isExpense ? 'O que vocês gastaram?' : 'O que entrou?'} onClose={onClose} width="max-w-lg">
       <form onSubmit={handleSubmit} className="dialog-body space-y-4">
         {error && <div className="note note-due">{error}</div>}
 

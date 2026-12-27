@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { CreditCard, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { Loading, Sheet } from './ui';
 
@@ -48,7 +48,7 @@ function MethodRow({ m, editing, busyId, onStartEdit, onRename, onCancelEdit, on
         <>
           <span className="truncate font-medium">{m.name}</span>
           <span className="flex shrink-0 items-center gap-0.5">
-            <button type="button" onClick={() => onToggleType(m.id, m.type)} disabled={busyId === m.id} className="link mr-2 whitespace-nowrap text-[14.5px] text-ink-2">
+            <button type="button" onClick={() => onToggleType(m.id, m.type)} disabled={busyId === m.id} className="link mr-2 whitespace-nowrap text-[15px] text-ink-2">
               {m.type === 'CARD' ? 'tirar do cartão' : 'mover pra cartão'}
             </button>
             <button type="button" onClick={() => onStartEdit(m)} title="Renomear" aria-label={`Renomear ${m.name}`} className="icon-btn"><Pencil className="h-4 w-4" /></button>
@@ -183,7 +183,7 @@ export default function PaymentMethodsCard() {
   );
 
   return (
-    <Sheet title="Cartões e formas de pagamento">
+    <Sheet title="Cartões e formas de pagamento" cor="conta" Icon={CreditCard}>
       <p className="mb-4 max-w-[62ch] text-ink-2">
         Compra no cartão vai pra fatura. Débito, dinheiro e PIX saem da conta na hora.
       </p>
@@ -193,7 +193,7 @@ export default function PaymentMethodsCard() {
       {loading ? (
         <Loading />
       ) : (
-        <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
+        <div className="grid gap-y-4">
           {list('Cartão de crédito', cards, 'Nenhum cartão.')}
           {list('Direto da conta', accounts, 'Nada aqui ainda.')}
         </div>

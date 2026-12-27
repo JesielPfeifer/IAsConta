@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { PageHead } from '../components/ui';
+import { Calculator, CircleHelp, Landmark, Unplug, type LucideIcon } from 'lucide-react';
+import { PageHead, Sheet, corDaTela, type Cor } from '../components/ui';
 
 /**
  * Ajuda: o fluxo real do app, com foco no Open Finance (Pluggy).
@@ -13,12 +14,11 @@ const PRIMEIROS_PASSOS = [
   { to: '/mes', title: 'Confere se sobrou', text: 'O resumo mostra o que entrou, o que saiu e a diferença.' },
 ];
 
-function Topic({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Topic({ id, title, cor, Icon, children }: { id: string; title: string; cor: Cor; Icon: LucideIcon; children: ReactNode }) {
   return (
-    <section id={id} className="grid gap-x-10 gap-y-3 border-t border-line py-7 md:grid-cols-[220px_1fr]">
-      <h2 className="h-sheet !text-lg">{title}</h2>
-      <div className="max-w-[66ch] space-y-3">{children}</div>
-    </section>
+    <div id={id}>
+      <Sheet title={title} cor={cor} Icon={Icon}><div className="space-y-2.5">{children}</div></Sheet>
+    </div>
   );
 }
 
@@ -37,23 +37,27 @@ const Pluggy = () => (
 
 export default function Help() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <PageHead title="Ajuda" />
 
       <section>
-        <ol className="grid gap-3 sm:grid-cols-2">
+        <ol className="grid gap-3 sm:grid-cols-2 amplo:grid-cols-4">
           {PRIMEIROS_PASSOS.map((p, i) => (
-            <li key={p.to} className="card !p-5">
-              <p className="cell-label">{i + 1}º</p>
-              <Link to={p.to} className="link mt-1 inline-block font-semibold">{p.title}</Link>
-              <p className="mt-1 text-sm text-ink-2">{p.text}</p>
+            <li key={p.to} data-cor={corDaTela(p.to)}>
+              <Link to={p.to} className="cell flex h-full items-start gap-3 hover:ring-2 hover:ring-[var(--c)]">
+                <span className="selo font-bold">{i + 1}</span>
+                <span>
+                  <span className="block font-bold">{p.title}</span>
+                  <span className="mt-0.5 block text-[15px]">{p.text}</span>
+                </span>
+              </Link>
             </li>
           ))}
         </ol>
       </section>
 
-      <div>
-        <Topic id="conectar" title="Conectar o banco">
+      <div className="mosaico">
+        <Topic id="conectar" title="Conectar o banco" cor="casa" Icon={Landmark}>
           <ol className="list-decimal space-y-2 pl-5">
             <li>
               Abre <Link to="/setup" className="link">Configuração</Link> e acha a parte <strong>Bancos</strong>.
@@ -77,7 +81,7 @@ export default function Help() {
           </p>
         </Topic>
 
-        <Topic id="regras" title="Como o app faz a conta">
+        <Topic id="regras" title="Como o app faz a conta" cor="ajuste" Icon={Calculator}>
           <p>
             <strong>Cada um conecta o próprio banco.</strong> Assim o lançamento já chega com o nome de quem gastou, quando o banco informa.
           </p>
@@ -89,7 +93,7 @@ export default function Help() {
           </p>
         </Topic>
 
-        <Topic id="desconectar" title="Desconectar um banco">
+        <Topic id="desconectar" title="Desconectar um banco" cor="ajuste" Icon={Unplug}>
           <p>
             Em <Link to="/setup" className="link">Configuração</Link>, clica na lixeira ao lado do banco. Os lançamentos e as faturas que vieram dele também saem do app.
           </p>
@@ -98,7 +102,7 @@ export default function Help() {
           </p>
         </Topic>
 
-        <Topic id="duvidas" title="Dúvidas">
+        <Topic id="duvidas" title="Dúvidas" cor="conversa" Icon={CircleHelp}>
           <div>
             <Faq q="Conectei o banco e o cartão não apareceu">
               <p>

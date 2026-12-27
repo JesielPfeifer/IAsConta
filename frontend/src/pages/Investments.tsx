@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useInvestments } from '../hooks/useInvestments';
-import { Trash2 } from 'lucide-react';
+import { History, TableProperties, Trash2 } from 'lucide-react';
 import { Cell, Dialog, Empty, Field, Figure, Loading, PageHead, Sheet } from '../components/ui';
 import dayjs from 'dayjs';
 
@@ -74,35 +74,36 @@ export default function Investments() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <PageHead title="Investimentos">
         <button type="button" onClick={() => setShowModal(true)} className="btn btn-ink">Anotar aporte</button>
       </PageHead>
 
       <section>
         <div className="cells grid-cols-2 lg:grid-cols-4">
-          <Cell label="Vocês já guardaram">
-            <Figure value={byType.total} />
+          <Cell forte className="max-sm:col-span-2" label="Vocês já guardaram">
+            <Figure value={byType.total} large />
           </Cell>
           {TYPES.map((type) => {
             const amount = byType[type] || 0;
             return (
-              <Cell key={type} label={<span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${['bg-coral', 'bg-band', 'bg-[#c3c7cd]'][TYPES.indexOf(type)]}`} />{getTypeLabel(type)}</span>} hint={byType.total > 0 ? `${Math.round((amount / byType.total) * 100)}% do total` : undefined}>
+              <Cell key={type} label={<span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${CORES[TYPES.indexOf(type)]}`} />{getTypeLabel(type)}</span>} hint={byType.total > 0 ? `${Math.round((amount / byType.total) * 100)}% do total` : undefined}>
                 <Figure value={amount} />
               </Cell>
             );
           })}
         </div>
         {byType.total > 0 && (
-          <div className="mt-6 flex h-4 gap-[3px] overflow-hidden rounded-full" aria-hidden="true">
+          <div className="mt-3 flex h-3.5 gap-[3px] overflow-hidden rounded-full" aria-hidden="true">
             {TYPES.map((type, i) => (byType[type] || 0) > 0 && (
-              <span key={type} className={['bg-coral', 'bg-band', 'bg-[#c3c7cd]'][i]} style={{ width: `${((byType[type] || 0) / byType.total) * 100}%` }} />
+              <span key={type} className={CORES[i]} style={{ width: `${((byType[type] || 0) / byType.total) * 100}%` }} />
             ))}
           </div>
         )}
       </section>
 
-      <Sheet title="Mês a mês" flush>
+      <div className="lado-a-lado">
+      <Sheet title="Mês a mês" Icon={TableProperties} note={<span className="sm:hidden">em R$</span>} flush>
         {byMonth.length === 0 ? (
           <Empty>
             Vocês ainda não anotaram nenhum aporte.{' '}
@@ -116,7 +117,7 @@ export default function Investments() {
                   <th>Mês</th>
                   <th className="num">Reserva</th>
                   <th className="num">Fixa</th>
-                  <th className="num hidden sm:table-cell">Variável</th>
+                  <th className="num">Variável</th>
                   <th className="num">Total</th>
                 </tr>
               </thead>
@@ -126,7 +127,7 @@ export default function Investments() {
                     <td className="font-medium">{getMonthLabel(row.month)}/{row.month.slice(2, 4)}</td>
                     <td className="num text-ink-2">{valor(row.RESERVA)}</td>
                     <td className="num text-ink-2">{valor(row.RENDA_FIXA)}</td>
-                    <td className="num hidden sm:table-cell text-ink-2">{valor(row.RENDA_VARIAVEL)}</td>
+                    <td className="num text-ink-2">{valor(row.RENDA_VARIAVEL)}</td>
                     <td className="num font-semibold">{valor(row.total)}</td>
                   </tr>
                 ))}
@@ -137,7 +138,7 @@ export default function Investments() {
       </Sheet>
 
       {investments.length > 0 && (
-        <Sheet title="O que guardaram por último" flush>
+        <Sheet title="O que guardaram por último" Icon={History} flush>
           <table className="ledger">
             <thead>
               <tr>
@@ -164,6 +165,7 @@ export default function Investments() {
           </table>
         </Sheet>
       )}
+      </div>
 
       {showModal && (
         <Dialog title="Anotar aporte" onClose={() => setShowModal(false)}>
@@ -197,7 +199,11 @@ export default function Investments() {
   );
 }
 
+/** Do mais seguro ao mais arriscado, no petróleo desta tela. */
+const CORES = ['bg-[#0d6e78]', 'bg-[#2c828b]', 'bg-[#cdeaec] shadow-[inset_0_0_0_1.5px_#0d6e78]'];
+
 /** Zero fica quieto na tabela. */
 function valor(v: number) {
-  return v > 0 ? formatCurrency(v) : <span className="text-muted">0</span>;
+  if (v === 0) return '0';
+  return <><span className="max-sm:hidden">R$ </span>{v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>;
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useGoals, type Goal } from '../hooks/useGoals';
-import { Trash2 } from 'lucide-react';
-import { Dialog, Empty, Field, Loading, PageHead, Progresso, Sheet, nomeDoMes } from '../components/ui';
+import { Target, Trash2 } from 'lucide-react';
+import { Dialog, Empty, Field, Loading, PageHead, Progresso, Selo, Sheet, nomeDoMes } from '../components/ui';
 import dayjs from 'dayjs';
 
 function formatCurrency(value: number) {
@@ -72,7 +72,7 @@ export default function Goals() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <PageHead title="Metas">
         <button type="button" onClick={() => setShowModal(true)} className="btn btn-ink">Nova meta</button>
       </PageHead>
@@ -85,28 +85,31 @@ export default function Goals() {
           </Empty>
         </Sheet>
       ) : (
-        goals.map((goal) => {
+        <div className="lado-a-lado">
+        {goals.map((goal) => {
           const progress = goal.totalAmount > 0 ? Math.min((goal.savedAmount / goal.totalAmount) * 100, 100) : 0;
           const remaining = Math.max(goal.totalAmount - goal.savedAmount, 0);
           const monthsLeft = goal.targetDate ? dayjs(goal.targetDate).diff(dayjs(), 'month') : 0;
 
           return (
-            <section key={goal.id} className="border-b border-line pb-9 last:border-b-0">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h2 className="text-[23px] font-bold tracking-tight">{goal.name}</h2>
-                  <p className="text-ink-2">
+            <section key={goal.id} className="sheet">
+              <div className="sheet-head !flex-nowrap">
+                <Selo Icon={Target} />
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-[19px] font-bold leading-tight tracking-tight">{goal.name}</h2>
+                  <p className="text-[15px]">
                     {goal.targetDate ? (monthsLeft > 0 ? `até ${nomeDoMes(dayjs(goal.targetDate).format('YYYY-MM'))}, ${monthsLeft === 1 ? 'falta 1 mês' : `faltam ${monthsLeft} meses`}` : `até ${dayjs(goal.targetDate).format('DD/MM/YYYY')}`) : 'sem data marcada'}
                   </p>
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-[25px] font-bold tracking-tight">{progress.toFixed(0)}%</span>
+                  <span className="text-[26px] font-bold leading-none tracking-tight">{progress.toFixed(0)}%</span>
                   <button type="button" onClick={() => handleDelete(goal.id)} className="icon-btn icon-btn-due" title="Apagar meta" aria-label={`Apagar ${goal.name}`}>
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>
-              <Progresso value={progress} label={`${progress.toFixed(0)}% guardado`} className="mt-4 !h-3" />
+              <div className="sheet-body">
+              <Progresso value={progress} label={`${progress.toFixed(0)}% guardado`} className="!h-3.5" />
               <div className="mt-3 flex flex-wrap justify-between gap-x-8 gap-y-1">
                 <p className="font-semibold">{formatCurrency(goal.savedAmount)} de {formatCurrency(goal.totalAmount)}</p>
                 <p className="text-ink-2">
@@ -114,14 +117,14 @@ export default function Goals() {
                 </p>
               </div>
 
-              <p className="mb-3 mt-7 text-[15px] text-ink-2">Quanto vocês puseram em cada mês de {currentYear}. Clica num deles pra mudar.</p>
+              <p className="mb-2 mt-4 text-[15px] text-ink-2">Quanto vocês puseram em cada mês de {currentYear}. Clica num deles pra mudar.</p>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                 {MONTHS.map(({ value, label }) => {
                   const monthStr = `${currentYear}-${value}`;
                   const currentAmount = getMonthAmount(goal, value);
                   const isEditing = editingMonth?.goalId === goal.id && editingMonth?.month === monthStr;
                   return isEditing ? (
-                    <div key={value} className="rounded-2xl bg-paper px-3 py-2.5 ring-2 ring-ink">
+                    <div key={value} className="rounded-xl bg-paper px-3 py-1.5 ring-2 ring-ink">
                       <p className="cell-label">{label.toLowerCase()}</p>
                       <input
                         type="number"
@@ -143,19 +146,21 @@ export default function Goals() {
                       key={value}
                       type="button"
                       onClick={() => setEditingMonth({ goalId: goal.id, month: monthStr, amount: String(currentAmount || '') })}
-                      className="flex flex-col items-start rounded-2xl bg-desk px-3 py-2.5 text-left hover:bg-line"
+                      className={`flex flex-col items-start rounded-xl px-3 py-1.5 text-left hover:ring-2 hover:ring-[var(--c)] ${currentAmount > 0 ? 'bg-[var(--c-soft)] text-[var(--c-deep)]' : 'bg-desk text-ink-2'}`}
                     >
                       <span className="cell-label block">{label.toLowerCase()}</span>
-                      <span className={`money ${currentAmount > 0 ? 'font-semibold' : 'text-ink-2'}`}>
+                      <span className={`money ${currentAmount > 0 ? 'font-semibold' : ''}`}>
                         {currentAmount > 0 ? currentAmount.toLocaleString('pt-BR') : '0'}
                       </span>
                     </button>
                   );
                 })}
               </div>
+              </div>
             </section>
           );
-        })
+        })}
+        </div>
       )}
 
       {showModal && (

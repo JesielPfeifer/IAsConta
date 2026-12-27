@@ -5,15 +5,18 @@ import FileImport from '../components/FileImport';
 import ConfirmModal from '../components/ConfirmModal';
 import { api, DATA_CHANGED_EVENT } from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
-import { Check, ChevronDown, Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, CircleHelp, CreditCard, Eye, EyeOff, HandCoins, Pencil, ShoppingBasket, Trash2, Wallet, X, type LucideIcon } from 'lucide-react';
 import dayjs from 'dayjs';
 import { usePessoas } from '../lib/pessoas';
 import { useOnboarding } from '../hooks/useOnboarding';
-import { Empty, Figure, Loading, MonthStepper, PageHead, Sheet, capitalizar, nomeDoMes, Quem, plural } from '../components/ui';
+import { Cell, Empty, Figure, Loading, MonthStepper, PageHead, Quem, Sheet, capitalizar, nomeDoMes, plural } from '../components/ui';
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 }
+
+/** O que a pessoa tirou da soma aparece na lista, mas não entra no total. */
+const naSoma = (t: Transaction) => (t.isCounted === false ? 0 : Math.abs(t.amount));
 
 export default function Transactions() {
   // ── Onboarding interativo (primeira visita) ──
@@ -115,12 +118,12 @@ export default function Transactions() {
           (/(eduarda|jesiel)/.test((t.description || '').toLowerCase()) || t.person === 'WIFE');
         if (!ehCasalTx) continue;
         formas['DINHEIRO'] = formas['DINHEIRO'] || { total: 0, count: 0 };
-        formas['DINHEIRO'].total += Math.abs(t.amount);
+        formas['DINHEIRO'].total += naSoma(t);
         formas['DINHEIRO'].count += 1;
       } else {
         const k = t.paymentMethod.toUpperCase();
         formas[k] = formas[k] || { total: 0, count: 0 };
-        formas[k].total += Math.abs(t.amount);
+        formas[k].total += naSoma(t);
         formas[k].count += 1;
       }
     }
@@ -308,7 +311,7 @@ export default function Transactions() {
   }, [cardCycles, filtrando, search, person, type, paymentMethod, categoryId]);
 
   // Uma linha por cartão, forma de pagamento, receitas e o que ficou sem forma.
-  const groups: { key: string; name: string; note: string; total: number; className?: string }[] = [
+  const groups: { key: string; name: string; note: string; total: number; className?: string; Icon: LucideIcon }[] = [
     ...ciclos.map((c) => {
       const periodo = c.invoiceMonth
         ? `fatura de ${nomeDoMes(c.invoiceMonth, false)}`
@@ -320,25 +323,28 @@ export default function Transactions() {
         name: c.paymentMethod || 'Cartão',
         note: `${capitalizar(periodo)}, ${plural((c.txs || []).length, 'compra', 'compras')}`,
         total: c.total || 0,
+        Icon: CreditCard,
         className: 'iasconta-group-cards',
       };
     }),
     ...grouped.formas.map(([nome, g]) => ({
       key: 'fp-' + nome,
-      name: capitalizar(nome.toLowerCase()),
+      name: nome === 'PIX' ? 'PIX' : capitalizar(nome.toLowerCase()),
       note: `Direto da conta, ${plural(g.count, 'gasto', 'gastos')}`,
       total: g.total,
+      Icon: Wallet,
     })),
     ...(grouped.outros.length > 0
       ? [{
           key: 'outros-sem-pagamento',
           name: 'Falta dizer como pagou',
           note: `${plural(grouped.outros.length, 'gasto', 'gastos')} sem cartão nem conta`,
-          total: grouped.outros.reduce((sum, t) => sum + Math.abs(t.amount), 0),
+          total: grouped.outros.reduce((sum, t) => sum + naSoma(t), 0),
+          Icon: CircleHelp,
         }]
       : []),
   ];
-  const receitasTotal = grouped.receitas.reduce((sum, t) => sum + Math.abs(t.amount), 0);
+  const receitasTotal = grouped.receitas.reduce((sum, t) => sum + naSoma(t), 0);
   const hasFilter = Boolean(month || categoryId || person || type || paymentMethod);
 
   const rowsFor = (key: string) => (
@@ -356,7 +362,7 @@ export default function Transactions() {
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {onboarding}
       <PageHead title="Gastos" beside={<MonthStepper value={month} onChange={setMonth} />}>
         <button type="button" onClick={() => setShowImport(true)} className="btn">Importar fatura</button>
@@ -374,6 +380,15 @@ export default function Transactions() {
           </span>
         </div>
       ))}
+
+      <section className="cells grid-cols-2">
+        <Cell forte label={month ? `Gastos de ${nomeDoMes(month, false)}` : 'Gastos'} hint="compras no cartão e o que saiu direto da conta">
+          <Figure value={groups.reduce((t, g) => t + g.total, 0)} large />
+        </Cell>
+        <Cell cor="entrada" label="Entrou" hint={plural(grouped.receitas.length, 'entrada', 'entradas')}>
+          <Figure value={receitasTotal} />
+        </Cell>
+      </section>
 
       <div className="flex flex-wrap items-center gap-2">
         <input
@@ -417,12 +432,12 @@ export default function Transactions() {
       ) : filtered.length === 0 && groups.length === 0 ? (
         <Sheet flush><Empty>Nada por aqui com esses filtros.</Empty></Sheet>
       ) : (
-        <>
+        <div className="lado-a-lado lado-maior">
           {groups.length > 0 && (
-            <Sheet title="O que saiu" note="Clica numa linha pra ver as compras" flush>
-              <div className="border-t border-line">
+            <Sheet title="Compras e pagamentos" note="Clica numa linha pra abrir" cor="gasto" Icon={ShoppingBasket} flush>
+              <div>
                 {groups.map((g) => (
-                  <Group key={g.key} name={g.name} note={g.note} total={g.total} className={g.className} open={expandedGroups.has(g.key)} onToggle={() => toggleGroup(g.key)}>
+                  <Group key={g.key} Icon={g.Icon} name={g.name} note={g.note} total={g.total} className={g.className} open={expandedGroups.has(g.key)} onToggle={() => toggleGroup(g.key)}>
                     {rowsFor(g.key)}
                   </Group>
                 ))}
@@ -430,9 +445,10 @@ export default function Transactions() {
             </Sheet>
           )}
           {grouped.receitas.length > 0 && (
-            <Sheet title="O que entrou" flush className="iasconta-receitas-group">
-              <div className="border-t border-line">
+            <Sheet title="O que entrou" cor="entrada" Icon={HandCoins} flush className="iasconta-receitas-group">
+              <div>
                 <Group
+                  Icon={HandCoins}
                   name="Caiu na conta"
                   note={plural(grouped.receitas.length, 'entrada', 'entradas')}
                   total={receitasTotal}
@@ -445,7 +461,7 @@ export default function Transactions() {
               </div>
             </Sheet>
           )}
-        </>
+        </div>
       )}
 
       {showForm && (
@@ -467,7 +483,8 @@ export default function Transactions() {
   );
 }
 
-function Group({ name, note, total, open, onToggle, children, income = false, className = '' }: {
+function Group({ Icon, name, note, total, open, onToggle, children, income = false, className = '' }: {
+  Icon: LucideIcon;
   name: string;
   note: string;
   total: number;
@@ -483,18 +500,21 @@ function Group({ name, note, total, open, onToggle, children, income = false, cl
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className={`flex w-full items-center justify-between gap-4 py-3.5 text-left ${open ? '' : 'hover:bg-desk'}`}
+        className={`flex w-full items-center justify-between gap-4 rounded-xl py-2 text-left ${open ? '' : 'hover:bg-desk'}`}
       >
-        <span className="min-w-0">
-          <span className="block font-semibold">{name}</span>
-          <span className="block text-[14.5px] text-ink-2">{note}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-3">
+          <Icon className="mx-1 h-5 w-5 shrink-0 text-[var(--c-deep)]" strokeWidth={2.1} aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold leading-tight">{name}</span>
+            <span className="block text-[14px] text-ink-2">{note}</span>
+          </span>
         </span>
         <span className="flex shrink-0 items-center gap-3">
-          <Figure value={total} className={`!text-[20px] ${income ? 'text-paid' : ''}`} />
+          <Figure value={total} className={`!text-[16px] ${income ? 'text-paid' : ''}`} />
           <ChevronDown className={`h-4 w-4 text-ink-2 transition-transform ${open ? 'rotate-180' : ''}`} />
         </span>
       </button>
-      {open && <div className="mb-4 rounded-3xl bg-desk px-4 py-2 md:px-5">{children}</div>}
+      {open && <div className="mb-3 rounded-2xl border border-line bg-[#fffaf7] px-3 py-1">{children}</div>}
     </div>
   );
 }
@@ -512,17 +532,18 @@ function TxTable({ rows, selected, onSelect, onToggleCounted, onEdit, onDelete, 
 }) {
   if (rows.length === 0) return <Empty>Nada por aqui com esses filtros.</Empty>;
   return (
+    <div className="@container">
     <table className="ledger">
       <thead>
         <tr>
-          <th className="w-10"><span className="sr-only">Marcar</span></th>
-          <th className="hidden sm:table-cell">Dia</th>
-          <th>Descrição</th>
-          <th className="hidden md:table-cell">Categoria</th>
-          <th className="hidden lg:table-cell">De quem</th>
-          <th className="hidden lg:table-cell">Parcela</th>
+          <th className="w-7 sm:w-10"><span className="sr-only">Marcar</span></th>
+          <th className="hidden @min-[540px]:table-cell">Dia</th>
+          <th className="w-1/2">Descrição</th>
+          <th className="hidden @min-[540px]:table-cell">Categoria</th>
+          <th className="hidden @min-[780px]:table-cell">De quem</th>
+          <th className="hidden @min-[780px]:table-cell">Parcela</th>
           <th className="num">Valor</th>
-          <th className="num"><span className="sr-only">Ações</span></th>
+          <th className="num hidden @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
         </tr>
       </thead>
       <tbody>
@@ -534,19 +555,25 @@ function TxTable({ rows, selected, onSelect, onToggleCounted, onEdit, onDelete, 
               <td>
                 <input type="checkbox" aria-label={`Marcar ${t.description}`} checked={selected.has(t.id)} onChange={() => onSelect(t.id)} />
               </td>
-              <td className="hidden sm:table-cell text-ink-2">{dayjs(t.date).format('DD/MM')}</td>
+              <td className="hidden @min-[540px]:table-cell text-ink-2">{dayjs(t.date).format('DD/MM')}</td>
               <td>
                 <span className="font-medium">{t.description}</span>
-                <span className="block text-[14.5px] text-ink-2 md:hidden">
-                  {[dayjs(t.date).format('DD/MM'), t.categoryName, parcela && `parcela ${parcela}`].filter(Boolean).join(', ')}
+                <span className="flex items-center gap-1.5 text-[15px] text-ink-2">
+                  <span className="@min-[780px]:hidden"><Quem p={t.person} size={20} /></span>
+                  <span className="@min-[540px]:hidden">{[dayjs(t.date).format('DD/MM'), t.categoryName].filter(Boolean).join(', ')}</span>
+                  {parcela && <span className="@min-[780px]:hidden">parcela {parcela}</span>}
+                </span>
+                <span className="mt-1 flex gap-4 @min-[540px]:hidden">
+                  <button type="button" onClick={() => onEdit(t)} className="link py-1 text-[15px]" aria-label={`Editar ${t.description}`}>Editar</button>
+                  <button type="button" onClick={() => onToggleCounted(t)} className="link py-1 text-[15px]" aria-label={t.isCounted === false ? `Somar ${t.description}` : `Não somar ${t.description}`}>{t.isCounted === false ? 'Somar' : 'Não somar'}</button>
                 </span>
                 {t.isCounted === false && (
                   <span className="tag mt-1" title={t.countingReason}>não entra na soma</span>
                 )}
               </td>
-              <td className="hidden md:table-cell text-ink-2">{t.categoryName || <span className="text-warn">Sem categoria</span>}</td>
-              <td className="hidden lg:table-cell text-ink-2"><Quem p={t.person} size={26} nome /></td>
-              <td className="hidden lg:table-cell text-ink-2">{parcela}</td>
+              <td className="hidden @min-[540px]:table-cell text-ink-2">{t.categoryName || <span className="text-warn">Sem categoria</span>}</td>
+              <td className="hidden @min-[780px]:table-cell text-ink-2"><Quem p={t.person} size={26} nome /></td>
+              <td className="hidden @min-[780px]:table-cell text-ink-2">{parcela}</td>
               <td className={`num font-medium ${income ? 'text-paid' : ''}`}>
                 {editingAmount?.id === t.id ? (
                   <div className="flex items-center justify-end gap-1">
@@ -570,7 +597,7 @@ function TxTable({ rows, selected, onSelect, onToggleCounted, onEdit, onDelete, 
                   </button>
                 )}
               </td>
-              <td className="num">
+              <td className="num hidden @min-[540px]:table-cell">
                 <span className="flex items-center justify-end gap-0.5">
                   <button
                     type="button"
@@ -580,10 +607,10 @@ function TxTable({ rows, selected, onSelect, onToggleCounted, onEdit, onDelete, 
                     aria-label={t.isCounted === false ? `Somar ${t.description}` : `Não somar ${t.description}`}
                     className="icon-btn"
                   >
-                    {t.isCounted === false ? <Plus className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
+                    {t.isCounted === false ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                   </button>
                   <button type="button" onClick={() => onEdit(t)} className="icon-btn" title="Editar" aria-label={`Editar ${t.description}`}><Pencil className="h-4 w-4" /></button>
-                  <button type="button" onClick={() => onDelete(t.id)} className="icon-btn icon-btn-due !hidden sm:!inline-flex" title="Apagar" aria-label={`Apagar ${t.description}`}><Trash2 className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => onDelete(t.id)} className="icon-btn icon-btn-due " title="Apagar" aria-label={`Apagar ${t.description}`}><Trash2 className="h-4 w-4" /></button>
                 </span>
               </td>
             </tr>
@@ -591,5 +618,6 @@ function TxTable({ rows, selected, onSelect, onToggleCounted, onEdit, onDelete, 
         })}
       </tbody>
     </table>
+    </div>
   );
 }

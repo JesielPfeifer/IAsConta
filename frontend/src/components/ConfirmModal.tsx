@@ -18,7 +18,7 @@ export default function ConfirmModal({
   onCancel,
 }: Props) {
   return (
-    <Dialog title={title} onClose={onCancel} width="max-w-sm">
+    <Dialog cor="atraso" title={title} onClose={onCancel} width="max-w-sm">
       <div className="dialog-body">
         <p>{message}</p>
         <div className="mt-5 flex justify-end gap-2">

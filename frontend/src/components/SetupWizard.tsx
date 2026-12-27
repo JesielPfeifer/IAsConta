@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../api/client';
-import { Brand } from './ui';
+import { Brand, Dupla } from './ui';
 
 /**
  * Wizard de setup inicial (onboarding pós-login).
@@ -150,20 +150,21 @@ export default function SetupWizard() {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 !m-0 px-lados flex flex-col bg-paper pt-topo pb-base" role="dialog" aria-modal="true" aria-label="Primeira configuração">
-      <header className="flex items-center justify-between px-5 py-5 md:px-14">
+    <div className="fixed inset-0 z-50 !m-0 px-lados flex flex-col bg-ela pt-topo pb-base" role="dialog" aria-modal="true" aria-label="Primeira configuração">
+      <header className="flex shrink-0 items-center justify-between px-5 py-3 md:px-8">
         <Brand />
         {!isLast && <button type="button" onClick={finish} className="font-semibold">Pular tudo</button>}
       </header>
 
       <form
-        className="mx-auto flex min-h-0 w-full max-w-[640px] flex-1 flex-col px-4 pb-5"
+        className="mx-auto my-auto flex max-h-full min-h-0 w-full max-w-[680px] flex-col rounded-[30px] bg-paper p-5 shadow-[0_28px_60px_-28px_rgb(138_43_13/.45)] max-sm:flex-1 max-sm:rounded-b-none md:p-7"
         onSubmit={(e) => { e.preventDefault(); if (!saving) next(); }}
       >
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto py-4" aria-live="polite">
+        <div className="min-h-0 space-y-2.5 overflow-y-auto pb-4 max-sm:flex-1" aria-live="polite">
+          {step === 0 && <Dupla size={150} className="mb-4" />}
           {perguntas.slice(0, step + 1).map((q, i) => (
             <div key={i} className="space-y-2.5">
-              <div className="balao balao-app balao-esq !max-w-none">
+              <div className="balao balao-ela balao-esq !max-w-none">
                 {q}
                 {i === 2 && step === 2 && (
                   <span className="mt-3 flex flex-wrap gap-2">

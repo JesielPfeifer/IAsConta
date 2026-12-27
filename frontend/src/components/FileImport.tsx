@@ -239,7 +239,7 @@ export default function FileImport({ onClose, onSuccess }: Props) {
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3">
             <div className="min-w-0">
               <p className="truncate font-medium">{file.name}</p>
-              <p className="text-[14.5px] text-ink-2">{(file.size / 1024).toFixed(0)} KB</p>
+              <p className="text-[15px] text-ink-2">{(file.size / 1024).toFixed(0)} KB</p>
             </div>
             <button type="button" onClick={() => { setFile(null); setPassword(''); }} className="link text-[15px]">Trocar</button>
           </div>

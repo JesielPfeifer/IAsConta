@@ -1,4 +1,5 @@
 import { SquarePlus, Share } from 'lucide-react';
+import { Mark } from './ui';
 import { aparelho, jaInstalado, useInstalar } from '../lib/instalar';
 
 /** Como pôr o IAsConta na tela de início. Some quando o app já foi aberto de lá. */
@@ -17,9 +18,11 @@ export default function InstalarApp() {
   );
 
   return (
-    <section className="card">
-      <h2 className="h-sheet">Pôr o IAsConta na tela de início</h2>
-      <p className="mt-1 text-ink-2">Abre em tela cheia, com ícone próprio, sem passar pela loja.</p>
+    <section className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[20px] bg-ela p-5">
+      <Mark size={76} />
+      <div className="min-w-0 flex-1 basis-[250px]">
+      <h2 className="text-[19px] font-bold leading-tight">Pôr o IAsConta na tela de início</h2>
+      <p className="mt-1">Abre em tela cheia, com ícone próprio, sem passar pela loja.</p>
       {podeInstalar ? (
         <button type="button" onClick={instalar} className="btn btn-ink mt-4">Instalar</button>
       ) : (
@@ -28,6 +31,7 @@ export default function InstalarApp() {
           {onde !== 'iphone' && android}
         </ul>
       )}
+      </div>
     </section>
   );
 }

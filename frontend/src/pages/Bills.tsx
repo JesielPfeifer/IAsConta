@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api/client';
+import { CalendarioMes } from '../components/Calendario';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { PLUGGY_POLL_MS, usePluggyAutoSync } from '../hooks/usePluggyAutoSync';
 import BillForm from '../components/BillForm';
 import ConfirmModal from '../components/ConfirmModal';
-import { Check, Trash2, Pencil, X } from 'lucide-react';
+import { CalendarClock, Check, CircleCheck, Pencil, Trash2, X } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { Cell, Empty, Field, Figure, Loading, MonthStepper, PageHead, Sheet, OpcoesQuem, Situacao, nomeDoMes, Quem, plural } from '../components/ui';
@@ -193,12 +194,12 @@ export default function Bills() {
     });
   }
 
-  function toggleSelectAll() {
-    if (selected.size === filteredBills.length) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(filteredBills.map(b => b.id)));
-    }
+  /** Marca ou desmarca só as contas daquela lista. */
+  function marcarTodas(linhas: { id: string }[]) {
+    const todas = linhas.every((b) => selected.has(b.id));
+    const nova = new Set(selected);
+    linhas.forEach((b) => (todas ? nova.delete(b.id) : nova.add(b.id)));
+    setSelected(nova);
   }
 
   async function handleAmountSave(billId: string) {
@@ -272,8 +273,146 @@ const filteredBills = bills.filter((b) => {
     ? `As ${deleteTarget.length} contas marcadas vão ser apagadas. Depois não dá pra voltar atrás.`
     : 'A conta vai ser apagada. Depois não dá pra voltar atrás.';
 
+  const tabela = (linhas: typeof filteredBills) => (
+    <table className="ledger">
+      <thead>
+        <tr>
+          <th className="w-7 sm:w-10">
+            <input
+              type="checkbox"
+              aria-label="Marcar todas"
+              checked={linhas.length > 0 && linhas.every((b) => selected.has(b.id))}
+              onChange={() => marcarTodas(linhas)}
+            />
+          </th>
+          <th className="w-1/2">Conta</th>
+          <th className="hidden @min-[540px]:table-cell">Vence</th>
+          <th className="hidden @min-[780px]:table-cell">De quem</th>
+          <th className="hidden @min-[780px]:table-cell">Parcela</th>
+          <th className="hidden @min-[540px]:table-cell">Situação</th>
+          <th className="num">Valor</th>
+          <th className="num hidden @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {linhas.map((b) => {
+          const isOverdue = !b.isPaid && dayjs(b.dueDate).isBefore(dayjs(), 'day');
+          const isSelected = selected.has(b.id);
+          const isEditing = editingAmount?.id === b.id;
+          const isEditingBill = editingBill?.id === b.id;
+          const status = <Situacao paga={b.isPaid} vence={b.dueDate} />;
+
+          if (isEditingBill) {
+            return (
+              <tr key={b.id}>
+                <td colSpan={8}>
+                  <form
+                    className="flex flex-wrap items-end gap-3 py-2"
+                    onSubmit={(e) => { e.preventDefault(); handleBillSave(b.id); }}
+                    onKeyDown={(e) => { if (e.key === 'Escape') setEditingBill(null); }}
+                  >
+                    <Field label="Conta">
+                      <input type="text" value={editingBill.name} onChange={(e) => setEditingBill({ ...editingBill, name: e.target.value })} autoFocus className="input" />
+                    </Field>
+                    <Field label="Vence">
+                      <input type="date" value={editingBill.dueDate} onChange={(e) => setEditingBill({ ...editingBill, dueDate: e.target.value })} className="input" />
+                    </Field>
+                    <Field label="De quem">
+                      <select value={editingBill.person} onChange={(e) => setEditingBill({ ...editingBill, person: e.target.value })} className="input">
+                        <option value="">Não informado</option>
+                        <OpcoesQuem />
+                      </select>
+                    </Field>
+                    <Field label="Valor (R$)">
+                      <input type="number" step="0.01" min="0.01" value={editingBill.amount} onChange={(e) => setEditingBill({ ...editingBill, amount: e.target.value })} className="input" />
+                    </Field>
+                    <button type="submit" className="btn btn-ink">Salvar</button>
+                    <button type="button" onClick={() => setEditingBill(null)} className="btn">Cancelar</button>
+                  </form>
+                </td>
+              </tr>
+            );
+          }
+
+          return (
+            <tr key={b.id} className={isSelected ? 'bg-mark-soft' : ''}>
+              <td>
+                <input type="checkbox" aria-label={`Marcar ${b.name}`} checked={isSelected} onChange={() => toggleSelect(b.id)} />
+              </td>
+              <td>
+                <span className={`font-semibold ${b.isPaid ? 'text-ink-2' : ''}`}>{b.name}</span>
+                <span className="flex items-center gap-1.5 text-[15px] text-ink-2">
+                  <span className="@min-[780px]:hidden"><Quem p={b.person} size={20} /></span>
+                  <span>
+                    {[b.category?.name, b.isRecurring && 'todo mês'].filter(Boolean).join(', ')}
+                    {b.totalInstallments > 1 && <span className="@min-[780px]:hidden">, {b.currentInstallment} de {b.totalInstallments}</span>}
+                  </span>
+                </span>
+                <span className="mt-1 flex items-center gap-2 whitespace-nowrap text-[15px] text-ink-2 @min-[540px]:hidden">
+                  {b.isPaid && <span>{dayjs(b.dueDate).format('DD/MM')}</span>}
+                  {status}
+                </span>
+                <span className="mt-2 flex items-center gap-4 @min-[540px]:hidden">
+                  {!b.isPaid && <button type="button" onClick={() => togglePaid(b)} className={`btn btn-sm ${isOverdue ? 'btn-ink' : ''}`}>Paguei</button>}
+                  <button type="button" onClick={() => openBillEdit(b)} className="link py-1 text-[15px]" aria-label={`Editar ${b.name}`}>Editar</button>
+                </span>
+              </td>
+              <td className={`hidden @min-[540px]:table-cell ${isOverdue ? 'font-semibold text-due' : 'text-ink-2'}`}>{dayjs(b.dueDate).format('DD/MM')}</td>
+              <td className="hidden @min-[780px]:table-cell text-ink-2"><Quem p={b.person} size={26} nome /></td>
+              <td className="hidden @min-[780px]:table-cell text-ink-2">{b.totalInstallments > 1 ? `${b.currentInstallment} de ${b.totalInstallments}` : ''}</td>
+              <td className="hidden @min-[540px]:table-cell">{status}</td>
+              <td className="num font-medium">
+                {isEditing ? (
+                  <div className="flex items-center justify-end gap-1">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        value={editingAmount.value}
+                        onChange={(e) => setEditingAmount({ id: b.id, value: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleAmountSave(b.id); if (e.key === 'Escape') setEditingAmount(null); }}
+                        autoFocus
+                        aria-label="Novo valor"
+                        className="input !w-28 text-right"
+                      />
+                      <button type="button" onClick={() => handleAmountSave(b.id)} aria-label="Salvar valor" className="icon-btn"><Check className="h-4 w-4" /></button>
+                      <button type="button" onClick={() => setEditingAmount(null)} aria-label="Cancelar" className="icon-btn"><X className="h-4 w-4" /></button>
+                    </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setEditingAmount({ id: b.id, value: String(b.amount) })}
+                    className="hover:underline iasconta-bill-amount"
+                    title="Editar valor"
+                  >
+                    {formatCurrency(b.amount)}
+                  </button>
+                )}
+              </td>
+              <td className="num hidden @min-[540px]:table-cell">
+                <span className="flex items-center justify-end gap-0.5">
+                  {!b.isPaid && (
+                    <button type="button" onClick={() => togglePaid(b)} className={`btn btn-sm mr-1 iasconta-paid-toggle ${isOverdue ? 'btn-ink' : ''}`} title="Marcar como pago">
+                      Paguei
+                    </button>
+                  )}
+                  <button type="button" onClick={() => openBillEdit(b)} className="icon-btn " title="Editar conta" aria-label={`Editar ${b.name}`}>
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button type="button" onClick={() => handleDeleteRequest(b.id)} className="icon-btn icon-btn-due " title="Apagar conta" aria-label={`Apagar ${b.name}`}>
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </span>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {onboarding}
       <PageHead title="Contas" beside={<MonthStepper value={forecastKey} onChange={goToMonth} />}>
         <button type="button" onClick={() => setShowForm(true)} className="btn btn-ink">Nova conta</button>
@@ -283,21 +422,23 @@ const filteredBills = bills.filter((b) => {
         <div className="cells grid-cols-2 sm:grid-cols-3">
           <Cell
             label="Falta pagar"
+            forte
             className="iasconta-total-pendente max-sm:col-span-2"
             hint={totalForecast > 0
-              ? `${plural(pending.length, 'conta', 'contas')} e ${formatCurrency(totalForecast)} de fatura que ainda não fechou`
+              ? `${formatCurrency(totalPending)} em ${plural(pending.length, 'conta', 'contas')} e ${formatCurrency(totalForecast)} de fatura que ainda não fechou`
               : plural(pending.length, 'conta', 'contas')}
           >
             <Figure value={totalPending + totalForecast} large />
           </Cell>
-          <Cell label="Já pago" hint={plural(paid.length, 'conta', 'contas')}>
-            <Figure value={totalPaid} className="text-paid" />
+          <Cell cor="entrada" label="Já pago" hint={plural(paid.length, 'conta', 'contas')}>
+            <Figure value={totalPaid} />
           </Cell>
           <Cell
+            cor={overdue.length > 0 ? 'atraso' : 'ajuste'}
             label="Atrasado"
             hint={overdue.length > 0 ? overdue.map((b) => b.name).join(', ') : 'Nada atrasado'}
           >
-            <Figure value={overdue.reduce((s, b) => s + b.amount, 0)} className={overdue.length > 0 ? 'text-due' : ''} />
+            <Figure value={overdue.reduce((s, b) => s + b.amount, 0)} />
           </Cell>
         </div>
       </section>
@@ -325,145 +466,28 @@ const filteredBills = bills.filter((b) => {
         </div>
       )}
 
-      <Sheet flush>
-        {loading ? (
-          <Loading />
-        ) : filteredBills.length === 0 ? (
+      {loading ? (
+        <Loading />
+      ) : filteredBills.length === 0 ? (
+        <Sheet flush>
           <Empty>
             Nenhuma conta em {nomeDoMes(forecastKey)}.{' '}
             <button type="button" onClick={() => setShowForm(true)} className="link">Anotar a primeira</button>
           </Empty>
-        ) : (
-          <table className="ledger">
-            <thead>
-              <tr>
-                <th className="w-10">
-                  <input
-                    type="checkbox"
-                    aria-label="Marcar todas"
-                    checked={selected.size === filteredBills.length && filteredBills.length > 0}
-                    onChange={toggleSelectAll}
-                  />
-                </th>
-                <th className="max-sm:w-full">Conta</th>
-                <th className="hidden sm:table-cell">Vence</th>
-                <th className="hidden lg:table-cell">De quem</th>
-                <th className="hidden lg:table-cell">Parcela</th>
-                <th className="hidden sm:table-cell">Situação</th>
-                <th className="num">Valor</th>
-                <th className="num"><span className="sr-only">Ações</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...pending, ...paid].map((b) => {
-                const isOverdue = !b.isPaid && dayjs(b.dueDate).isBefore(dayjs(), 'day');
-                const isSelected = selected.has(b.id);
-                const isEditing = editingAmount?.id === b.id;
-                const isEditingBill = editingBill?.id === b.id;
-                const status = <Situacao paga={b.isPaid} vence={b.dueDate} />;
-
-                if (isEditingBill) {
-                  return (
-                    <tr key={b.id}>
-                      <td colSpan={8}>
-                        <form
-                          className="flex flex-wrap items-end gap-3 py-2"
-                          onSubmit={(e) => { e.preventDefault(); handleBillSave(b.id); }}
-                          onKeyDown={(e) => { if (e.key === 'Escape') setEditingBill(null); }}
-                        >
-                          <Field label="Conta">
-                            <input type="text" value={editingBill.name} onChange={(e) => setEditingBill({ ...editingBill, name: e.target.value })} autoFocus className="input" />
-                          </Field>
-                          <Field label="Vence">
-                            <input type="date" value={editingBill.dueDate} onChange={(e) => setEditingBill({ ...editingBill, dueDate: e.target.value })} className="input" />
-                          </Field>
-                          <Field label="De quem">
-                            <select value={editingBill.person} onChange={(e) => setEditingBill({ ...editingBill, person: e.target.value })} className="input">
-                              <option value="">Não informado</option>
-                              <OpcoesQuem />
-                            </select>
-                          </Field>
-                          <Field label="Valor (R$)">
-                            <input type="number" step="0.01" min="0.01" value={editingBill.amount} onChange={(e) => setEditingBill({ ...editingBill, amount: e.target.value })} className="input" />
-                          </Field>
-                          <button type="submit" className="btn btn-ink">Salvar</button>
-                          <button type="button" onClick={() => setEditingBill(null)} className="btn">Cancelar</button>
-                        </form>
-                      </td>
-                    </tr>
-                  );
-                }
-
-                return (
-                  <tr key={b.id} className={isSelected ? 'bg-mark-soft' : ''}>
-                    <td>
-                      <input type="checkbox" aria-label={`Marcar ${b.name}`} checked={isSelected} onChange={() => toggleSelect(b.id)} />
-                    </td>
-                    <td>
-                      <span className={`font-semibold ${b.isPaid ? 'text-ink-2' : ''}`}>{b.name}</span>
-                      <span className="block text-[14.5px] text-ink-2">
-                        {[b.category?.name, b.isRecurring && 'todo mês'].filter(Boolean).join(', ')}
-                      </span>
-                      <span className="mt-1 flex items-center gap-2 whitespace-nowrap text-[14.5px] text-ink-2 sm:hidden">
-                        {b.isPaid && <span>{dayjs(b.dueDate).format('DD/MM')}</span>}
-                        {status}
-                      </span>
-                      <button type="button" onClick={() => openBillEdit(b)} className="link mt-1.5 text-[14.5px] sm:hidden" aria-label={`Editar ${b.name}`}>Editar</button>
-                    </td>
-                    <td className={`hidden sm:table-cell ${isOverdue ? 'font-semibold text-due' : 'text-ink-2'}`}>{dayjs(b.dueDate).format('DD/MM')}</td>
-                    <td className="hidden lg:table-cell text-ink-2"><Quem p={b.person} size={26} nome /></td>
-                    <td className="hidden lg:table-cell text-ink-2">{b.totalInstallments > 1 ? `${b.currentInstallment} de ${b.totalInstallments}` : ''}</td>
-                    <td className="hidden sm:table-cell">{status}</td>
-                    <td className="num font-medium">
-                      {isEditing ? (
-                        <div className="flex items-center justify-end gap-1">
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0.01"
-                              value={editingAmount.value}
-                              onChange={(e) => setEditingAmount({ id: b.id, value: e.target.value })}
-                              onKeyDown={(e) => { if (e.key === 'Enter') handleAmountSave(b.id); if (e.key === 'Escape') setEditingAmount(null); }}
-                              autoFocus
-                              aria-label="Novo valor"
-                              className="input !w-28 text-right"
-                            />
-                            <button type="button" onClick={() => handleAmountSave(b.id)} aria-label="Salvar valor" className="icon-btn"><Check className="h-4 w-4" /></button>
-                            <button type="button" onClick={() => setEditingAmount(null)} aria-label="Cancelar" className="icon-btn"><X className="h-4 w-4" /></button>
-                          </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setEditingAmount({ id: b.id, value: String(b.amount) })}
-                          className="hover:underline iasconta-bill-amount"
-                          title="Editar valor"
-                        >
-                          {formatCurrency(b.amount)}
-                        </button>
-                      )}
-                    </td>
-                    <td className="num">
-                      <span className="flex items-center justify-end gap-0.5">
-                        {!b.isPaid && (
-                          <button type="button" onClick={() => togglePaid(b)} className={`btn btn-sm mr-1 iasconta-paid-toggle ${isOverdue ? 'btn-due-solid' : ''}`} title="Marcar como pago">
-                            Paguei
-                          </button>
-                        )}
-                        <button type="button" onClick={() => openBillEdit(b)} className="icon-btn !hidden sm:!inline-flex" title="Editar conta" aria-label={`Editar ${b.name}`}>
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button type="button" onClick={() => handleDeleteRequest(b.id)} className="icon-btn icon-btn-due !hidden sm:!inline-flex" title="Apagar conta" aria-label={`Apagar ${b.name}`}>
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </Sheet>
+        </Sheet>
+      ) : (
+        <div className="duplo">
+          <CalendarioMes mes={forecastKey} contas={filteredBills} semLista className="duplo-lado" />
+          <div className="min-w-0 space-y-4">
+            {pending.length > 0 && (
+              <Sheet title="Contas abertas" note={<span className="money">{formatCurrency(totalPending)}</span>} cor="conta" Icon={CalendarClock} flush>{tabela(pending)}</Sheet>
+            )}
+            {paid.length > 0 && (
+              <Sheet title="Já pagas" note={<span className="money">{formatCurrency(totalPaid)}</span>} cor="entrada" Icon={CircleCheck} flush>{tabela(paid)}</Sheet>
+            )}
+          </div>
+        </div>
+      )}
 
       {showForm && <BillForm onSave={handleSave} onClose={() => setShowForm(false)} />}
 

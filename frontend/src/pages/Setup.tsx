@@ -1,3 +1,4 @@
+import { KeyRound, MessageCircle } from 'lucide-react';
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { api } from '../api/client';
 import PluggySettingsCard from '../components/PluggySettingsCard';
@@ -197,15 +198,18 @@ export default function Setup() {
   const connected = waStatus.connected;
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-4">
       {onboarding}
       <PageHead title="Configuração" />
 
+      <div className="mosaico">
       <PluggySettingsCard />
 
       <PaymentMethodsCard />
 
       <Sheet
+        cor="entrada"
+        Icon={MessageCircle}
         title="WhatsApp"
         note={connected ? <span className="text-paid">Conectado</span> : waStatus.exists ? <span className="text-warn">Desconectado</span> : undefined}
         className="iasconta-wa-card"
@@ -261,7 +265,7 @@ export default function Setup() {
           </div>
         )}
 
-        <div className="mt-6 border-t border-line pt-4">
+        <div className="mt-4 border-t border-line pt-3">
           <Field label="Nome do grupo de vocês (opcional)">
             <span className="flex gap-2">
               <input type="text" value={form.whatsappGroupName} onChange={setField('whatsappGroupName')} placeholder="Contas" className="input" />
@@ -276,7 +280,7 @@ export default function Setup() {
           )}
         </div>
 
-        <div className="mt-6">
+        <div className="mt-4">
           <h3 className="border-b border-line pb-2 text-[15px] font-semibold text-ink-2">O que dá pra mandar</h3>
           <dl>
             <Example msg="gastei 50 no supermercado" desc="anota o gasto de R$ 50,00" />
@@ -289,7 +293,7 @@ export default function Setup() {
 
       {!settingsLoading && (
         <form onSubmit={handleSave}>
-          <Sheet title="Vocês e as chaves">
+          <Sheet title="Vocês e as chaves" Icon={KeyRound}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Text label="Ele" help="O nome que aparece nos balões escuros." value={form.husbandName} onChange={setField('husbandName')} />
               <Text label="Ela" help="O nome que aparece nos balões pêssego." value={form.wifeName} onChange={setField('wifeName')} />
@@ -305,6 +309,7 @@ export default function Setup() {
           </Sheet>
         </form>
       )}
+      </div>
     </div>
   );
 }
@@ -323,7 +328,7 @@ function Text({ label, help, value, onChange, type = 'text' }: {
 
 function Example({ msg, desc }: { msg: string; desc: string }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-6 border-b border-line py-2">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-6 border-b border-line py-1.5">
       <dt className="font-medium">{msg}</dt>
       <dd className="text-ink-2">{desc}</dd>
     </div>

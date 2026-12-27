@@ -16,6 +16,8 @@ export interface ContaAberta {
 /** Contas que ainda faltam pagar: as atrasadas e as que vencem até o fim do mês que vem. */
 export function useCombinado() {
   const [contas, setContas] = useState<ContaAberta[]>([]);
+  /** Todas, pagas também: é o que o calendário mostra. */
+  const [todas, setTodas] = useState<ContaAberta[]>([]);
   const [pronto, setPronto] = useState(false);
   const [erro, setErro] = useState(false);
   const busca = useRef(0);
@@ -28,8 +30,10 @@ export function useCombinado() {
       if (esta !== busca.current) return;
       setErro(false);
       const limite = dayjs().add(1, 'month').endOf('month');
+      const lista = Array.isArray(data) ? (data as ContaAberta[]) : [];
+      setTodas(lista);
       setContas(
-        (Array.isArray(data) ? (data as ContaAberta[]) : [])
+        lista
           .filter((b) => !b.isPaid && dayjs(b.dueDate).isBefore(limite))
           .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
       );
@@ -46,5 +50,5 @@ export function useCombinado() {
   const pagar = (id: string) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ isPaid: true }) });
   const passar = (id: string, person: string) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ person }) });
 
-  return { contas, pronto, erro, pagar, passar };
+  return { contas, todas, pronto, erro, pagar, passar };
 }

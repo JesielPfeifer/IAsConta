@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
+import { CalendarClock } from 'lucide-react';
 import { useCombinado, type ContaAberta } from '../hooks/useCombinado';
 import { useChat } from '../lib/chat';
 import { usePessoas } from '../lib/pessoas';
 import { Compor, Falas } from './Conversa';
-import { Quem, quandoVence } from './ui';
+import { Dupla, Quem, Sheet, quandoVence } from './ui';
 
 const ASSUNTO: Record<string, string> = {
   '/mes': 'sobre o mês', '/bills': 'sobre as contas', '/transactions': 'sobre os gastos', '/goals': 'sobre as metas',
@@ -22,7 +23,7 @@ export function Combinado({ contas, erro = false }: { contas: ContaAberta[]; err
   if (contas.length === 0 && erro) return <p className="text-ink-2">Não deu pra buscar as contas agora.</p>;
   if (contas.length === 0) return <p className="text-ink-2">Nada pra pagar por enquanto.</p>;
   return (
-    <ul className="space-y-4">
+    <ul className="space-y-3">
       {contas.slice(0, 3).map((b) => {
         const { texto, urgencia } = quandoVence(b.dueDate);
         const dono = b.person === pessoas.eu ? 'contigo' : b.person === pessoas.outro ? `com ${pessoas.nomeOutro}` : 'da casa';
@@ -43,7 +44,6 @@ export function Combinado({ contas, erro = false }: { contas: ContaAberta[]; err
 /** Coluna da direita nas telas de dentro, em tela larga. */
 export default function Lateral() {
   const { pathname } = useLocation();
-  const { nomeOutro } = usePessoas();
   const { contas, pronto, erro } = useCombinado();
   const { falas, enviar, pensando } = useChat();
   const fim = useRef<HTMLDivElement>(null);
@@ -51,25 +51,32 @@ export default function Lateral() {
   const sugestao = SUGESTAO[pathname] || 'Quanto sobra este mês?';
 
   return (
-    <aside className="hidden w-[340px] shrink-0 flex-col border-l border-line xl:flex 2xl:w-[372px]">
-      <div className="border-b border-line px-7 pb-4 pt-9">
-        <p className="text-[20px] font-bold tracking-tight">{nomeOutro} e tu</p>
-        <p className="text-[15px] text-ink-2">{ASSUNTO[pathname] || ''}</p>
+    <aside data-cor="conversa" className="hidden w-[340px] shrink-0 flex-col bg-mark-soft xl:flex 2xl:w-[372px]">
+      <div className="bg-ela px-5 py-4">
+        <p className="text-[19px] font-bold leading-tight tracking-tight">Fala com o IAsConta</p>
+        <p className="text-[15px]">{ASSUNTO[pathname] || ''}</p>
       </div>
-      <div className="border-b border-line px-7 py-5">
-        <h2 className="mb-3 text-[15px] font-semibold text-ink-2">Combinado</h2>
-        {pronto && <Combinado contas={contas} erro={erro} />}
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pt-5">
-        <div className="mt-auto">
+      {pathname !== '/bills' && <div className="px-4 pt-4">
+        <Sheet title="Combinado" cor="conta" Icon={CalendarClock}>
+          {pronto && <Combinado contas={contas} erro={erro} />}
+        </Sheet>
+      </div>}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4">
+        <div className={falas.length > 0 ? 'mt-auto' : ''}>
           <Falas larga />
           {falas.length === 0 && (
+            <>
+            <div className="mb-3 flex items-center gap-3">
+              <Dupla size={72} contorno="#fff0ea" />
+              <p className="min-w-0 font-semibold leading-snug">Me conta um gasto ou pergunta do mês. Eu ponho no lugar certo.</p>
+            </div>
             <button type="button" onClick={() => enviar(sugestao)} className="btn btn-sm">{sugestao}</button>
+            </>
           )}
           <div ref={fim} />
         </div>
       </div>
-      <div className="p-5"><Compor /></div>
+      <div className="p-4"><Compor /></div>
     </aside>
   );
 }

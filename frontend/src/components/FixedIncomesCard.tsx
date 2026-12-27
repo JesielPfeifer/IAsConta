@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Repeat, Trash2 } from 'lucide-react';
 import { usePessoas } from '../lib/pessoas';
 import { api } from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
@@ -144,8 +144,8 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
   const total = incomes.filter((i) => i.active).reduce((s, i) => s + i.amount, 0);
 
   return (
-    <Sheet title="Rendas fixas" note={<span className="money">{formatCurrency(total)} por mês</span>} className={className} flush>
-      <p className="pb-4 text-ink-2">
+    <Sheet title="Rendas fixas" cor="entrada" Icon={Repeat} note={<span className="money">{formatCurrency(total)} por mês</span>} className={className} flush>
+      <p className="py-3 text-[15px] text-ink-2">
         O que entra todo mês, como o salário de cada um ou um aluguel. “Pôr no mês” soma tudo de uma vez e não repete o que já estava lá.
       </p>
 
@@ -155,7 +155,7 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
         {loading && <Loading />}
         {!loading && incomes.length === 0 && <Empty>Ainda não tem nada que entra todo mês.</Empty>}
         {incomes.map((inc) => (
-          <div key={inc.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-2.5">
+          <div key={inc.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-1.5">
             {editing?.id === inc.id ? (
               <div className="flex flex-1 flex-wrap items-center gap-2">
                 <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} aria-label="Nome" className="input min-w-[140px] !w-auto flex-1" />
@@ -170,7 +170,7 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
               <>
                 <div className="min-w-0">
                   <p className="truncate font-medium">{inc.name}</p>
-                  <p className="text-[14.5px] text-ink-2"><NomeDe p={inc.person} />{inc.active ? '' : ', parada'}</p>
+                  <p className="text-[15px] text-ink-2"><NomeDe p={inc.person} />{inc.active ? '' : ', parada'}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <span className="money mr-2 font-medium">{formatCurrency(inc.amount)}</span>
@@ -187,7 +187,7 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 py-4 iasconta-fixed-incomes-add">
+      <div className="flex flex-wrap items-center gap-2 py-3 iasconta-fixed-incomes-add">
         <input value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleCreate()} placeholder="Outra renda" aria-label="Nome da renda" className="input min-w-[150px] !w-auto flex-1" />
         <input value={newAmount} onChange={(e) => setNewAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleCreate()} placeholder="0,00" inputMode="decimal" aria-label="Valor da renda" className="input !w-28 text-right" />
         <select value={newPerson} onChange={(e) => setNewPerson(e.target.value as 'HUSBAND' | 'WIFE' | 'COUPLE')} aria-label="De quem" className="input !w-auto">
@@ -198,7 +198,7 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
         </button>
       </div>
 
-      <div className="border-t border-line py-4">
+      <div className="border-t border-line py-3">
         <button type="button" onClick={handleApply} disabled={applying || incomes.length === 0} className="btn btn-ink">
           {applying ? 'Somando' : 'Pôr no mês'}
         </button>

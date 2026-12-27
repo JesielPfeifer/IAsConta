@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, Trash2 } from 'lucide-react';
+import { Landmark, RefreshCw, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
-import { Loading, Sheet } from './ui';
+import { Loading, Sheet, plural } from './ui';
 
 interface PluggyConnection {
   id: string;
@@ -26,6 +26,9 @@ interface SyncResult {
   billsUpdated: number;
   errors: string[];
 }
+
+/** Só voltam quando a pessoa entra no banco outra vez. */
+const PEDE_LOGIN = ['LOGIN_ERROR', 'WAITING_USER_INPUT', 'WAITING_USER_ACTION'];
 
 const STATUS_LABEL: Record<string, { label: string; ok: boolean }> = {
   UPDATED: { label: 'Em dia', ok: true },
@@ -273,11 +276,14 @@ export default function PluggySettingsCard() {
   }
 
   const canUse = userConfigured || globalConfigured;
+  const parados = connections.filter((c) => !STATUS_LABEL[c.status || '']?.ok).length;
 
   return (
     <Sheet
+      cor="casa"
+      Icon={Landmark}
       title="Bancos"
-      note={autoSync?.active ? <span className="text-paid">Atualizando sozinho</span> : canUse ? 'Atualização manual' : undefined}
+      note={parados > 0 ? <span className="tag tag-mark">{plural(parados, 'banco parado', 'bancos parados')}</span> : autoSync?.active ? <span className="text-paid">Atualizando sozinho</span> : canUse ? 'Atualização manual' : undefined}
     >
       <p className="max-w-[62ch] text-ink-2">
         Conecta o banco e as compras e faturas chegam sozinhas, pelo Open Finance. Quem faz essa ponte é a Pluggy, e cada um de vocês entra com a própria conta em{' '}
@@ -292,16 +298,21 @@ export default function PluggySettingsCard() {
           {connections.map((conn) => {
             const st = STATUS_LABEL[conn.status || ''] || { label: conn.status || 'Situação desconhecida', ok: false };
             return (
-              <div key={conn.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line py-2.5">
+              <div key={conn.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line py-1.5">
                 <div className="min-w-0">
                   <p className="font-medium capitalize">{shortBankName(conn.bankLabel || conn.connectorName || conn.bankName)}</p>
-                  <p className="text-[14.5px] text-ink-2">
+                  <p className="text-[15px] text-ink-2">
                     {conn.lastSyncAt ? `Atualizado em ${new Date(conn.lastSyncAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : 'Nunca atualizado'}
+                    {PEDE_LOGIN.includes(conn.status || '') && `. ${st.label}`}
                     {conn.errorMessage ? `. ${conn.errorMessage}` : ''}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <span className={st.ok ? 'mr-2 whitespace-nowrap text-sm text-paid' : 'tag tag-mark mr-2'}>{st.label}</span>
+                  {st.ok
+                    ? <span className="tag mr-2">{st.label}</span>
+                    : PEDE_LOGIN.includes(conn.status || '')
+                      ? <button type="button" onClick={handleConnect} disabled={connecting} className="btn btn-sm btn-ink mr-1">Entrar de novo</button>
+                      : <span className="tag tag-mark mr-2">{st.label}</span>}
                   {conn.itemId && (
                     <>
                       <button type="button" onClick={() => handleSync(conn)} disabled={syncingId === conn.itemId} title="Atualizar agora" aria-label="Atualizar agora" className="icon-btn">
@@ -343,7 +354,7 @@ export default function PluggySettingsCard() {
         </div>
       )}
 
-      <details className="mt-6" open={!userConfigured}>
+      <details className="mt-4" open={!userConfigured}>
         <summary className="cursor-pointer font-semibold">Chaves da Pluggy</summary>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <div>

@@ -5,7 +5,7 @@ import { api } from '../api/client';
 import { ChatProvider } from '../lib/chat';
 import Lateral from './Lateral';
 import TransactionForm from './TransactionForm';
-import { MAIS, Mark } from './ui';
+import { MAIS, Mark, corDaTela } from './ui';
 
 const MENU: { to: string; label: string; Icon: LucideIcon }[] = [
   { to: '/conversa', label: 'Conversa', Icon: MessageCircle },
@@ -28,7 +28,7 @@ export default function Layout() {
   const aba = ({ to, label, Icon }: (typeof MENU)[number]) => {
     const on = to === '/mais' ? emMaisNoCelular : pathname === to;
     return (
-      <NavLink key={to} to={to} className={`tab-link ${on ? 'tab-link-on' : ''}`} aria-current={on ? 'page' : undefined}>
+      <NavLink key={to} to={to} data-cor={corDaTela(on ? pathname : to)} className={`tab-link ${on ? 'tab-link-on' : ''}`} aria-current={on ? 'page' : undefined}>
         <Icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.4 : 1.9} />
         {label}
       </NavLink>
@@ -38,12 +38,12 @@ export default function Layout() {
   return (
     <ChatProvider>
       <div className="px-lados flex h-dvh overflow-hidden">
-        <nav aria-label="Menu" className="hidden w-[92px] shrink-0 flex-col items-center gap-3 overflow-y-auto bg-desk py-6 md:flex">
-          <Link to="/conversa" aria-label="IAsConta, início" className="mb-3"><Mark /></Link>
+        <nav aria-label="Menu" className="hidden w-[92px] shrink-0 flex-col items-center gap-2 overflow-y-auto bg-band py-5 md:flex">
+          <Link to="/conversa" aria-label="IAsConta, início" className="mb-1.5"><Mark /></Link>
           {MENU.map(({ to, label, Icon }) => {
             const on = to === '/mais' ? emMais : pathname === to;
             return (
-              <NavLink key={to} to={to} className={`rail-link ${on ? 'rail-link-on' : ''}`} aria-current={on ? 'page' : undefined}>
+              <NavLink key={to} to={to} data-cor={corDaTela(on ? pathname : to)} className={`rail-link ${on ? 'rail-link-on' : ''}`} aria-current={on ? 'page' : undefined}>
                 <Icon className="h-[22px] w-[22px]" strokeWidth={2} />
                 {label}
               </NavLink>
@@ -53,10 +53,10 @@ export default function Layout() {
 
         <div className="flex min-w-0 flex-1 flex-col pt-topo">
           {naConversa ? (
-            <main className="flex min-h-0 flex-1 flex-col"><Outlet /></main>
+            <main data-cor="conversa" className="flex min-h-0 flex-1 flex-col"><Outlet /></main>
           ) : (
-            <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 pt-5 md:px-10 md:pt-7">
-              <div className="mx-auto max-w-[1080px]"><Outlet /></div>
+            <main data-cor={corDaTela(pathname)} className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-4 md:px-6 md:pt-5">
+              <div className="mx-auto max-w-[2200px]"><Outlet /></div>
             </main>
           )}
 

@@ -1,10 +1,10 @@
 import { useState, useMemo, useCallback, useEffect, type ReactNode } from 'react';
-import { ChevronDown, Trash2 } from 'lucide-react';
+import { Banknote, ChevronDown, ReceiptText, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import dayjs from 'dayjs';
 import FixedIncomesCard from '../components/FixedIncomesCard';
 import { useOnboarding } from '../hooks/useOnboarding';
-import { Cell, Figure, PageHead } from '../components/ui';
+import { Cell, Figure, PageHead, Sheet } from '../components/ui';
 import 'dayjs/locale/pt-br';
 
 dayjs.locale('pt-br');
@@ -104,11 +104,11 @@ function Money({ label, value, onChange, placeholder = '0,00' }: { label: string
 function Part({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <div className="border-b border-line last:border-b-0">
-      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-3 text-left md:px-5">
-        <span className="h-sheet">{title}</span>
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center justify-between py-2.5 text-left">
+        <span className="h-sheet whitespace-nowrap">{title}</span>
         <ChevronDown className={`h-4 w-4 text-ink-2 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && <div className="space-y-3 px-4 pb-5 md:px-5">{children}</div>}
+      {open && <div className="space-y-2.5 pb-4">{children}</div>}
     </div>
   );
 }
@@ -140,7 +140,8 @@ export default function Salary() {
 
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     base: true,
-    adicionais: true,
+    // No celular começa fechado: quase todo mundo só tem o salário base.
+    adicionais: window.innerWidth >= 1024,
     descontos: true,
   });
 
@@ -316,12 +317,12 @@ export default function Salary() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {onboarding}
       <PageHead title="Salário" note="Copia do holerite. O INSS e o IRRF a gente calcula pela tabela." />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(300px,1fr)_2fr]">
-        <section className="iasconta-salary-form">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(290px,1fr)_2fr] largo:grid-cols-[minmax(300px,0.8fr)_1.5fr]">
+        <Sheet title="O teu holerite" Icon={Banknote} flush className="iasconta-salary-form">
           <Part title="O que tu ganha" open={openSections.base} onToggle={() => toggleSection('base')}>
             <div className="iasconta-salary-base">
               <Money label="Salário base" value={baseSalary} onChange={setBaseSalary} />
@@ -376,12 +377,13 @@ export default function Salary() {
             ))}
             <button type="button" onClick={addCustomDiscount} className="link text-[15px]">Incluir outro desconto</button>
           </Part>
-        </section>
+        </Sheet>
 
-        <div className="min-w-0 space-y-6">
-          <section className="card">
-            <div className="cells grid-cols-2 sm:grid-cols-[1.4fr_1fr_1fr]">
+        <div className="min-w-0 max-lg:contents lg:space-y-4">
+            <div className="cells max-lg:order-first grid-cols-2 sm:grid-cols-[1.4fr_1fr_1fr]">
               <Cell
+                forte
+                className="max-sm:col-span-2"
                 label="Cai na conta"
                 hint={calc.grossSalaryTotal > 0 ? `De cada R$ 100, ficam R$ ${((calc.netSalary / calc.grossSalaryTotal) * 100).toFixed(0)} contigo` : 'Começa pelo salário base'}
               >
@@ -390,12 +392,14 @@ export default function Salary() {
               <Cell label="Salário bruto" hint={calc.totalAdicionais > 0 ? `${formatCurrency(calc.totalAdicionais)} de adicionais` : undefined}>
                 <Figure value={calc.grossSalaryTotal} />
               </Cell>
-              <Cell label="Descontos">
+              <Cell cor="gasto" label="Descontos">
                 <Figure value={calc.totalDeductions} />
               </Cell>
             </div>
 
-            <table className="ledger mt-6">
+          <div className="lado-a-lado">
+          <Sheet title="A conta" Icon={ReceiptText} flush>
+            <table className="ledger">
               <thead>
                 <tr>
                   <th>Item</th>
@@ -443,9 +447,7 @@ export default function Salary() {
             <p className="strip text-[15px] text-ink-2">
               O IRRF é calculado sobre {formatCurrency(calc.irrfBase)}, que é o bruto menos o INSS.
             </p>
-          </section>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-3">
             <button type="button" onClick={handleRegister} disabled={calc.netSalary <= 0 || registering || registered} className="btn btn-ink">
               {registered ? 'Salvo' : registering ? 'Salvando' : 'Salvar como renda fixa'}
             </button>
@@ -457,8 +459,10 @@ export default function Salary() {
               </p>
             )}
           </div>
+          </Sheet>
 
           <FixedIncomesCard className="iasconta-fixed-incomes" />
+          </div>
         </div>
       </div>
     </div>
