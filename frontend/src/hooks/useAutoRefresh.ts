@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { DATA_CHANGED_EVENT } from '../api/client';
+import { DATA_CHANGED_EVENT, TENTAR_EVENT } from '../api/client';
 
 interface AutoRefreshOptions {
   /** Intervalo de polling em ms (usado só quando `enabled`). */
@@ -51,7 +51,11 @@ export function useAutoRefresh(
       rodar(saved.current);
     };
     window.addEventListener(DATA_CHANGED_EVENT, handler);
-    return () => window.removeEventListener(DATA_CHANGED_EVENT, handler);
+    window.addEventListener(TENTAR_EVENT, handler);
+    return () => {
+      window.removeEventListener(DATA_CHANGED_EVENT, handler);
+      window.removeEventListener(TENTAR_EVENT, handler);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
@@ -67,4 +71,15 @@ export function useAutoRefresh(
     }, pollMs);
     return () => window.clearInterval(timer);
   }, [enabled, pollMs]);
+}
+
+/** Pra busca que roda uma vez só: repete quando a pessoa aperta "Tentar de novo". */
+export function useTentar(callback: () => void | Promise<void>) {
+  const saved = useRef(callback);
+  useEffect(() => { saved.current = callback; });
+  useEffect(() => {
+    const aoTentar = () => { rodar(saved.current); };
+    window.addEventListener(TENTAR_EVENT, aoTentar);
+    return () => window.removeEventListener(TENTAR_EVENT, aoTentar);
+  }, []);
 }

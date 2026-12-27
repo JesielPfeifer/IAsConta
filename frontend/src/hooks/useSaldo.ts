@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, DATA_CHANGED_EVENT } from '../api/client';
+import { api, DATA_CHANGED_EVENT, TENTAR_EVENT } from '../api/client';
 import { PLUGGY_POLL_MS, usePluggyAutoSync } from './usePluggyAutoSync';
 
 export interface ContaNoBanco { id: string; name?: string; number?: string; balance: number }
@@ -36,9 +36,11 @@ export function useSaldo() {
       if (String((e as CustomEvent).detail?.path || '').startsWith('/api/pluggy/items')) buscar();
     };
     window.addEventListener(DATA_CHANGED_EVENT, aoMudar);
+    window.addEventListener(TENTAR_EVENT, buscar);
     return () => {
       busca.current++;
       window.removeEventListener(DATA_CHANGED_EVENT, aoMudar);
+      window.removeEventListener(TENTAR_EVENT, buscar);
     };
   }, [buscar]);
   useEffect(() => {

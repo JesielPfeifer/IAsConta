@@ -63,6 +63,15 @@ function useResumo(month: string) {
   return { resumo, meta };
 }
 
+function SemSaldo({ onTentar }: { onTentar: () => void }) {
+  return (
+    <p className="text-[14px] leading-snug text-white/85">
+      O banco não respondeu.{' '}
+      <button type="button" onClick={onTentar} className="underline underline-offset-4">Tentar de novo</button>
+    </p>
+  );
+}
+
 export default function Conversa() {
   const mes = dayjs().format('YYYY-MM');
   const pessoas = usePessoas();
@@ -133,11 +142,12 @@ export default function Conversa() {
           <span className="font-medium">{capitalizar(nomeDoMes(mes, false))}</span>
         </header>
 
-        {(resumo || saldo.bancos.length > 0) && (
+        {(resumo || saldo.bancos.length > 0 || saldo.erro) && (
           <div data-cor="casa" className="flex shrink-0 items-center justify-between gap-3 bg-[var(--c)] px-4 py-2.5 text-white md:px-6 xl:hidden">
             {saldo.bancos.length > 0 && (
-              <p><span className="block text-[13px] leading-tight text-white/80">No banco agora</span><span className="money text-[26px] font-bold leading-tight tracking-tight">{reais(saldo.total)}</span></p>
+              <p><span className="block text-[13px] leading-tight text-white/80">{saldo.erro ? 'Último saldo do banco' : 'No banco agora'}</span><span className="money text-[26px] font-bold leading-tight tracking-tight">{reais(saldo.total)}</span></p>
             )}
+            {saldo.bancos.length === 0 && saldo.erro && <SemSaldo onTentar={saldo.buscar} />}
             {resumo && (
               <p className={saldo.bancos.length > 0 ? 'text-right' : ''}><span className="block text-[13px] leading-tight text-white/80">{resumo.balance < 0 ? 'Faltam no mês' : 'Sobram no mês'}</span><span className="money text-[17px] font-semibold">{reais(Math.abs(resumo.balance))}</span></p>
             )}
@@ -218,9 +228,10 @@ export default function Conversa() {
 
       <aside className="hidden w-[340px] shrink-0 space-y-3 overflow-y-auto p-4 xl:block 2xl:w-[372px] largo:w-[640px]">
         <section className="cell cell-forte !p-5" data-cor="casa">
+          {saldo.bancos.length === 0 && saldo.erro && <div className="mb-3 border-b border-white/20 pb-3"><SemSaldo onTentar={saldo.buscar} /></div>}
           {saldo.bancos.length > 0 && (
             <div className="mb-3 border-b border-white/20 pb-3">
-              <p className="cell-label">No banco agora</p>
+              <p className="cell-label">{saldo.erro ? 'Último saldo do banco' : 'No banco agora'}</p>
               <Figure value={saldo.total} large />
             </div>
           )}

@@ -144,6 +144,8 @@ export default function Income() {
     return eMonth === monthFilter && eYear === yearFilter;
   });
 
+  // Entrada que saiu da tela não pode ser apagada junto com as marcadas.
+  const marcadas = filteredEntries.filter((b) => selected.has(b.id)).map((b) => b.id);
   const pending = filteredEntries.filter((b) => !b.isReceived);
   const received = filteredEntries.filter((b) => b.isReceived);
 
@@ -267,10 +269,10 @@ export default function Income() {
         </div>
       </section>
 
-      {selected.size > 0 && (
+      {marcadas.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <span>{plural(selected.size, 'entrada marcada', 'entradas marcadas')}</span>
-          <button type="button" onClick={() => handleDeleteRequest(Array.from(selected))} className="btn btn-due btn-sm">Apagar</button>
+          <span>{plural(marcadas.length, 'entrada marcada', 'entradas marcadas')}</span>
+          <button type="button" onClick={() => handleDeleteRequest(marcadas)} className="btn btn-due btn-sm">Apagar</button>
           <button type="button" onClick={() => setSelected(new Set())} className="link text-[15px]">Desmarcar</button>
         </div>
       )}

@@ -200,13 +200,26 @@ async function anotar(user: { id: string; name: string }, mensagem: string): Pro
   // Conta que já está na lista não pode entrar de novo como gasto: somaria duas vezes.
   if (l.tipo === "EXPENSE" && !outroGasto) {
     const [ano, mes] = hoje.split("-").map(Number);
-    const abertas = await prisma.bill.findMany({
-      where: { userId: user.id, isPaid: false, dueDate: { lt: new Date(Date.UTC(ano, mes + 1, 1)) } },
+    const contas = await prisma.bill.findMany({
+      where: {
+        userId: user.id,
+        OR: [
+          { isPaid: false, dueDate: { lt: new Date(Date.UTC(ano, mes + 1, 1)) } },
+          // Paga conta só a deste mês: a de meses atrás não pode barrar um gasto novo.
+          { isPaid: true, dueDate: { gte: new Date(Date.UTC(ano, mes - 1, 1)), lt: new Date(Date.UTC(ano, mes, 1)) } },
+        ],
+      },
       orderBy: { dueDate: "asc" },
     });
-    const repetida = contaRepetida(frase, l.valor, abertas);
+    const repetida = contaRepetida(frase, l.valor, contas.filter((c) => !c.isPaid)) ?? contaRepetida(frase, l.valor, contas.filter((c) => c.isPaid));
     if (repetida) {
       const { conta, certeza } = repetida;
+      if (conta.isPaid) {
+        return {
+          created: false,
+          reply: `${conta.name}, de ${brl(conta.amount)}, já tá paga em Contas neste mês, então não anotei de novo. Se foi outro gasto, manda com “outro gasto” no fim.`,
+        };
+      }
       return {
         created: false,
         reply: certeza

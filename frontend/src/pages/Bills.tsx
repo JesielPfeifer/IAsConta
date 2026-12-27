@@ -63,21 +63,19 @@ export default function Bills() {
   const [forecasts, setForecasts] = useState<ForecastCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  // O calendário manda pra cá com o mês da conta em que a pessoa clicou.
-  const [endereco] = useSearchParams();
+  // O mês mora no endereço: o calendário manda pra cá e o Voltar do navegador funciona.
+  const [endereco, setEndereco] = useSearchParams();
   const mesPedido = /^\d{4}-(0[1-9]|1[0-2])$/.test(endereco.get('mes') || '') ? dayjs(`${endereco.get('mes')}-01`) : dayjs();
-  const [monthFilter, setMonthFilter] = useState(mesPedido.month() + 1);
-  const [yearFilter, setYearFilter] = useState(mesPedido.year());
+  const monthFilter = mesPedido.month() + 1;
+  const yearFilter = mesPedido.year();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteTarget, setDeleteTarget] = useState<string | string[] | null>(null);
   const [editingAmount, setEditingAmount] = useState<{ id: string; value: string } | null>(null);
   const [editingBill, setEditingBill] = useState<{ id: string; name: string; amount: string; dueDate: string; person: string } | null>(null);
 
+  useEffect(() => { setSelected(new Set()); }, [monthFilter, yearFilter]);
   function goToMonth(ym: string) {
-    const [y, m] = ym.split('-').map(Number);
-    setYearFilter(y);
-    setMonthFilter(m);
-    setSelected(new Set());
+    setEndereco({ mes: ym }, { replace: true });
   }
 
   async function loadBills(silent = false) {

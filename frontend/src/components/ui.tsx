@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, House, X, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -359,8 +359,27 @@ export function Dialog({ title, onClose, children, width = 'max-w-md', cor }: {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  const caixa = useRef<HTMLDivElement>(null);
+  // O foco entra no diálogo, fica nele e volta pra onde estava quando fecha.
+  useEffect(() => {
+    const antes = document.activeElement as HTMLElement | null;
+    const el = caixa.current;
+    if (el && !el.contains(antes)) (el.querySelector<HTMLElement>('[data-foco]') ?? el).focus();
+    return () => antes?.focus?.();
+  }, []);
+  const prender = (e: ReactKeyboardEvent) => {
+    if (e.key !== 'Tab' || !caixa.current) return;
+    const itens = [...caixa.current.querySelectorAll<HTMLElement>('a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')].filter((x) => x.offsetParent !== null);
+    if (itens.length === 0) return;
+    const [primeiro, ultimo] = [itens[0], itens[itens.length - 1]];
+    const aqui = document.activeElement;
+    if (e.shiftKey ? aqui === primeiro || aqui === caixa.current : aqui === ultimo) {
+      e.preventDefault();
+      (e.shiftKey ? ultimo : primeiro).focus();
+    }
+  };
   return createPortal(
-    <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title} data-cor={cor}>
+    <div ref={caixa} tabIndex={-1} onKeyDown={prender} className="fixed inset-0 z-50 !m-0 flex items-center justify-center p-4 outline-none" role="dialog" aria-modal="true" aria-label={title} data-cor={cor}>
       <div className="absolute inset-0 bg-ink/45" onClick={onClose} />
       <div className={`dialog relative max-h-full w-full overflow-y-auto ${width}`}>
         <div className="dialog-head flex items-center justify-between gap-3 py-3 pl-6 pr-4">

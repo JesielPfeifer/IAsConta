@@ -1,5 +1,6 @@
 import { KeyRound, MessageCircle } from 'lucide-react';
-import { useState, useEffect, useCallback, type FormEvent } from 'react';
+import { useState, useEffect, useCallback, useRef, type FormEvent } from 'react';
+import { useTentar } from '../hooks/useAutoRefresh';
 import { api } from '../api/client';
 import PluggySettingsCard from '../components/PluggySettingsCard';
 import PaymentMethodsCard from '../components/PaymentMethodsCard';
@@ -77,13 +78,22 @@ export default function Setup() {
   }, []);
 
   // Load settings
+  const veio = useRef(false);
+  const buscarConfiguracao = useCallback(async () => {
+    try {
+      const data = await api('/api/settings');
+      veio.current = true;
+      setForm({ ...EMPTY, ...data });
+    } catch { /* o Aviso mostra */ } finally {
+      setSettingsLoading(false);
+    }
+  }, []);
   useEffect(() => {
     fetchStatus();
-    api('/api/settings')
-      .then((data) => setForm({ ...EMPTY, ...data }))
-      .catch(() => {})
-      .finally(() => setSettingsLoading(false));
-  }, [fetchStatus]);
+    buscarConfiguracao();
+  }, [fetchStatus, buscarConfiguracao]);
+  // Só repete o que não veio: o que a pessoa já digitou não pode sumir.
+  useTentar(() => { if (!veio.current) buscarConfiguracao(); });
 
   // Poll while QR is showing
   useEffect(() => {
