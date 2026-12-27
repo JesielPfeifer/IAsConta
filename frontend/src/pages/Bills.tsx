@@ -295,13 +295,13 @@ const filteredBills = bills.filter((b) => {
               onChange={() => marcarTodas(linhas)}
             />
           </th>
-          <th>Conta</th>
-          <th className="hidden w-[76px] @min-[540px]:table-cell">Vence</th>
-          <th className="hidden w-[116px] @min-[780px]:table-cell">De quem</th>
-          <th className="hidden w-[96px] @min-[780px]:table-cell">Parcela</th>
-          <th className="hidden w-[164px] @min-[540px]:table-cell">Situação</th>
-          <th className="num w-[116px]">Valor</th>
-          <th className="num hidden w-[188px] @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
+          <th className="w-1/2 @min-[900px]:w-auto">Conta</th>
+          <th className="hidden @min-[900px]:w-[70px] @min-[540px]:table-cell">Vence</th>
+          <th className="hidden @min-[900px]:w-[108px] @min-[780px]:table-cell">De quem</th>
+          <th className="hidden @min-[900px]:w-[92px] @min-[780px]:table-cell">Parcela</th>
+          <th className="hidden @min-[900px]:w-[150px] @min-[540px]:table-cell">Situação</th>
+          <th className="num @min-[900px]:w-[110px]">Valor</th>
+          <th className="num hidden @min-[900px]:w-[164px] @min-[540px]:table-cell"><span className="sr-only">Ações</span></th>
         </tr>
       </thead>
       <tbody>
