@@ -40,7 +40,8 @@ export function useGoals() {
       method: 'POST',
       body: JSON.stringify(data),
     });
-    await refresh();
+    // Já salvou: se só a lista falhar, não pode parecer que não entrou.
+    await refresh().catch(() => {});
   };
 
   const update = async (id: string, data: Partial<Goal>) => {
@@ -48,12 +49,14 @@ export function useGoals() {
       method: 'PUT',
       body: JSON.stringify(data),
     });
-    await refresh();
+    // Já salvou: se só a lista falhar, não pode parecer que não entrou.
+    await refresh().catch(() => {});
   };
 
   const remove = async (id: string) => {
     await api(`/api/goals/${id}`, { method: 'DELETE' });
-    await refresh();
+    // Já salvou: se só a lista falhar, não pode parecer que não entrou.
+    await refresh().catch(() => {});
   };
 
   const upsertMonth = async (goalId: string, month: string, amount: number) => {
@@ -61,7 +64,8 @@ export function useGoals() {
       method: 'POST',
       body: JSON.stringify({ month, amount }),
     });
-    await refresh();
+    // Já salvou: se só a lista falhar, não pode parecer que não entrou.
+    await refresh().catch(() => {});
   };
 
   return { goals, loading, create, update, remove, upsertMonth, refresh };

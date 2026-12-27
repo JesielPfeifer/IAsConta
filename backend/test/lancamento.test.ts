@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { contaRepetida, lerLancamento, lerValor, separarOutroGasto } from "../src/lib/lancamento.js";
 import { extractCategory, parseWithRegex } from "../src/bot/nlp/regex.js";
+import { parseNubankCSV } from "../src/parsers/nubank-csv.js";
 
 const HOJE = "2026-12-26";
 const ler = (frase: string) => {
@@ -123,4 +124,10 @@ test("o bot do WhatsApp lê milhar sem ponto e não confunde posto com pós", ()
   assert.equal(extractCategory("no posto"), "Gasolina");
   assert.equal(extractCategory("hipermercado"), "Mercado");
   assert.equal(extractCategory("papelaria"), null);
+});
+
+test("fatura do Nubank: ponto no centavo não vira milhar", () => {
+  const { transactions, errors } = parseNubankCSV("date,title,amount\n2026-12-01,Mercado,120.50\n2026-12-02,Estorno,-30.5\n2026-12-03,Aluguel,\"1.950,00\"\n2026-12-04,Pão,8\n");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(transactions.map((t) => t.amount), [120.5, -30.5, 1950, 8]);
 });

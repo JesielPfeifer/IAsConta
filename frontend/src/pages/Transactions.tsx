@@ -292,14 +292,13 @@ export default function Transactions() {
     setExpandedGroups(new Set(isOpen ? [] : [key]));
   }
 
-  // Com busca ou filtro, o cartão mostra (e soma) só as compras que combinam.
+  // Com busca ou filtro, o cartão mostra (e soma) só as compras que combinam. O que saiu da soma fica fora.
   const filtrando = Boolean(search || person || type || paymentMethod || categoryId);
   const ciclos = useMemo(() => {
-    if (!filtrando) return cardCycles;
     const q = search.toLowerCase();
     return cardCycles
       .map((c) => {
-        const txs = (c.txs || []).filter((t: any) =>
+        const txs = (c.txs || []).filter((t: any) => !filtrando ||
           (!q || (t.description || '').toLowerCase().includes(q) || (t.categoryName || t.category?.name || '').toLowerCase().includes(q)) &&
           (!person || t.person === person) &&
           (!type || t.type === type) &&
@@ -307,7 +306,7 @@ export default function Transactions() {
           (!categoryId || t.categoryId === categoryId));
         return { ...c, txs, total: txs.reduce((soma: number, t: any) => soma + naSoma(t), 0) };
       })
-      .filter((c) => c.txs.length > 0);
+      .filter((c) => !filtrando || c.txs.length > 0);
   }, [cardCycles, filtrando, search, person, type, paymentMethod, categoryId]);
 
   // Uma linha por cartão, forma de pagamento, receitas e o que ficou sem forma.

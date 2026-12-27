@@ -4,6 +4,7 @@ import { usePessoas } from '../lib/pessoas';
 import { api } from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { Empty, Loading, Sheet, OpcoesQuem } from './ui';
+import { useConfirmar } from './ConfirmModal';
 
 interface FixedIncome {
   id: string;
@@ -29,6 +30,7 @@ function formatCurrency(value: number) {
 }
 
 export default function FixedIncomesCard({ className = '' }: { className?: string }) {
+  const { perguntar, dialogo } = useConfirmar();
   const [incomes, setIncomes] = useState<FixedIncome[]>([]);
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
@@ -102,7 +104,7 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
   }
 
   async function handleDelete(id: string, name: string) {
-    if (!window.confirm(`Apagar ${name} das rendas fixas?`)) return;
+    if (!(await perguntar({ title: `Apagar ${name}`, message: 'Sai das rendas fixas. O que já foi posto no mês continua lá.', confirmLabel: 'Apagar' }))) return;
     setBusyId(id);
     try {
       await api(`/api/fixed-incomes/${id}`, { method: 'DELETE' });
@@ -145,6 +147,7 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
 
   return (
     <Sheet title="Rendas fixas" cor="entrada" Icon={Repeat} note={<span className="money">{formatCurrency(total)} por mês</span>} className={className} flush>
+      {dialogo}
       <p className="py-3 text-[15px] text-ink-2">
         O que entra todo mês, como o salário de cada um ou um aluguel. “Pôr no mês” soma tudo de uma vez e não repete o que já estava lá.
       </p>

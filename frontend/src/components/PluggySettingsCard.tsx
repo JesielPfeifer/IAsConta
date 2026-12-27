@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Landmark, RefreshCw, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { Loading, Sheet, plural } from './ui';
+import { useConfirmar } from './ConfirmModal';
 
 interface PluggyConnection {
   id: string;
@@ -58,6 +59,7 @@ function shortBankName(n: string | null): string {
 
 /** `convidado`: entrou pelo convite do casal, usa as chaves de quem convidou e não mexe nelas. */
 export default function PluggySettingsCard({ convidado = false }: { convidado?: boolean }) {
+  const { perguntar, dialogo } = useConfirmar();
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const [userConfigured, setUserConfigured] = useState(false);
@@ -226,7 +228,7 @@ export default function PluggySettingsCard({ convidado = false }: { convidado?: 
 
   async function handleRemove(conn: PluggyConnection) {
     if (!conn.itemId) return;
-    if (!window.confirm(`Remover ${conn.bankName}? Os lançamentos que vieram dele também saem.`)) return;
+    if (!(await perguntar({ title: `Remover ${conn.bankName}`, message: 'Os lançamentos que vieram dele também saem.', confirmLabel: 'Remover' }))) return;
     try {
       await api(`/api/pluggy/items/${conn.itemId}`, { method: 'DELETE' });
       setSyncMessage('Banco removido.');
@@ -288,6 +290,7 @@ export default function PluggySettingsCard({ convidado = false }: { convidado?: 
       title="Bancos"
       note={parados > 0 ? <span className="tag tag-mark">{plural(parados, 'banco parado', 'bancos parados')}</span> : autoSync?.active ? <span className="text-paid">Atualizando sozinho</span> : canUse ? 'Atualização manual' : undefined}
     >
+      {dialogo}
       <p className="max-w-[62ch] text-ink-2">
         Conecta o banco e as compras e faturas chegam sozinhas, pelo Open Finance. Quem faz essa ponte é a Pluggy, e cada um de vocês entra com a própria conta em{' '}
         <a href="https://dashboard.pluggy.ai" target="_blank" rel="noreferrer" className="link">dashboard.pluggy.ai</a>.
