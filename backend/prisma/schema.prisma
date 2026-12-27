@@ -16,6 +16,16 @@ model User {
   partnerId String?   @unique
   partner   User?     @relation("Couple", fields: [partnerId], references: [id])
   spouse    User?     @relation("Couple")
+  // Dois logins, os mesmos dados: aponta para o dono dos dados que este login
+  // enxerga. Null = os próprios. Ver src/lib/casal.ts.
+  householdOwnerId String? @unique
+  householdOwner   User?   @relation("Household", fields: [householdOwnerId], references: [id], onDelete: SetNull)
+  householdGuest   User?   @relation("Household")
+  // Qual das duas pessoas do casal é este login. Null = descobre pelo nome.
+  person           Person?
+  // Convite pendente: só o hash do código que vai no link.
+  inviteCodeHash   String?   @unique
+  inviteExpiresAt  DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 

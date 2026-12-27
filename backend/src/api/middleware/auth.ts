@@ -2,17 +2,24 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { prisma } from "../../lib/prisma.js";
 
+interface Usuario {
+  id: string;
+  email: string;
+  name: string;
+  salary: number | null;
+  partnerId: string | null;
+}
 
 declare global {
   namespace Express {
     interface Request {
-      user?: {
-        id: string;
-        email: string;
-        name: string;
-        salary: number | null;
-        partnerId: string | null;
-      };
+      /**
+       * Dono dos dados. Para quem aceitou o convite do casal é o usuário que
+       * convidou, então `userId: req.user.id` já lê e grava nos dados dos dois.
+       */
+      user?: Usuario;
+      /** Quem de fato fez login. Use para nome, senha, convite e afins. */
+      login?: Usuario & { householdOwnerId: string | null; person: "HUSBAND" | "WIFE" | "COUPLE" | null };
     }
   }
 }
@@ -55,6 +62,8 @@ function readCookie(req: Request, name: string): string | null {
   return null;
 }
 
+const USUARIO = { id: true, email: true, name: true, salary: true, partnerId: true } as const;
+
 export async function authMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization;
   const bearer = header && header.startsWith("Bearer ") ? header.slice(7) : null;
@@ -75,34 +84,26 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
       partnerId: string | null;
     };
 
-    // Bearer (bots/scripts): usa os claims do próprio token, sem tocar o cookie.
-    if (bearer || !cookieToken) {
-      req.user = {
-        id: payload.id,
-        email: payload.email,
-        name: payload.name,
-        salary: payload.salary,
-        partnerId: payload.partnerId,
-      };
-      next();
-      return;
-    }
-
-    // Sessão web (cookie httpOnly, deslizante): recarrega o estado ATUAL do
-    // usuário antes de renovar — o token deslizante não pode eternizar claims
-    // antigos (ex.: partnerId desatualizado após convite/parceria aceita).
+    // Recarrega o estado ATUAL do usuário: o token não pode eternizar claims
+    // antigos (ex.: quem acabou de separar as contas não pode seguir vendo as do outro).
     const fresh = await prisma.user.findUnique({
       where: { id: payload.id },
-      select: { id: true, email: true, name: true, salary: true, partnerId: true },
+      select: { ...USUARIO, householdOwnerId: true, person: true, householdOwner: { select: USUARIO } },
     });
     if (!fresh) {
-      clearSessionCookie(res);
+      if (cookieToken && !bearer) clearSessionCookie(res);
       res.status(401).json({ error: "Sessão inválida" });
       return;
     }
+    const { householdOwner, ...login } = fresh;
+    req.login = login;
+    req.user = householdOwner ?? login;
 
-    req.user = fresh;
-    setSessionCookie(req, res, jwt.sign({ ...fresh }, JWT_SECRET, { expiresIn: SESSION_TTL }));
+    // Sessão web (cookie httpOnly) é deslizante; Bearer (bots/scripts) não toca o cookie.
+    if (!bearer) {
+      const { id, email, name, salary, partnerId } = login;
+      setSessionCookie(req, res, jwt.sign({ id, email, name, salary, partnerId }, JWT_SECRET, { expiresIn: SESSION_TTL }));
+    }
     next();
   } catch {
     res.status(401).json({ error: "Token inválido ou expirado" });

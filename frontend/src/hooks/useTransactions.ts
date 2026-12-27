@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../api/client';
 import { useAutoRefresh } from './useAutoRefresh';
-import { PLUGGY_POLL_MS, usePluggyAutoSync } from './usePluggyAutoSync';
+import { useAtualizacao } from './useAtualizacao';
+import { useUltima } from './useUltima';
 
 export interface Transaction {
   id: string;
@@ -59,23 +60,25 @@ export function useTransactions(filters: Filters = {}) {
     return qs ? `?${qs}` : '';
   }, [filters.month, filters.categoryId, filters.person, filters.type, filters.paymentMethod]);
 
+  const ultima = useUltima();
   const refresh = useCallback(async (silent = false) => {
+    const vale = ultima();
     if (!silent) setLoading(true);
     try {
       const data = await api(`/api/transactions${buildQuery()}`);
+      if (!vale()) return;
       const list = Array.isArray(data) ? data : data.transactions || [];
       setTransactions(list.map(normalize));
     } finally {
-      if (!silent) setLoading(false);
+      if (vale()) setLoading(false);
     }
-  }, [buildQuery]);
+  }, [buildQuery, ultima]);
 
-  // Polling só com o sync automático (webhook da Pluggy) ativo — atualização
-  // silenciosa a cada 90s, apenas com a aba visível.
-  const autoSync = usePluggyAutoSync();
+  // Atualização silenciosa quando os dados podem mudar sem esta tela saber: banco
+  // sincronizando sozinho ou a outra pessoa anotando. Só com a aba visível.
+  const atualizacao = useAtualizacao();
   useAutoRefresh(refresh, [buildQuery], {
-    pollMs: PLUGGY_POLL_MS,
-    enabled: autoSync,
+    ...atualizacao,
     onPoll: () => refresh(true),
   });
 

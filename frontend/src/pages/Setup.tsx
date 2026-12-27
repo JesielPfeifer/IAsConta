@@ -1,9 +1,11 @@
 import { KeyRound, MessageCircle } from 'lucide-react';
-import { useState, useEffect, useCallback, useRef, type FormEvent } from 'react';
+import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { useTentar } from '../hooks/useAutoRefresh';
 import { api } from '../api/client';
 import PluggySettingsCard from '../components/PluggySettingsCard';
+import CasalCard from '../components/CasalCard';
 import PaymentMethodsCard from '../components/PaymentMethodsCard';
+import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { Field, Loading, PageHead, Sheet } from '../components/ui';
 import { useConfirmar } from '../components/ConfirmModal';
@@ -37,6 +39,8 @@ const EMPTY: UserSettings = {
 };
 
 export default function Setup() {
+  const { user } = useAuth();
+  const convidado = user?.casal?.papel === 'convidado';
   const { perguntar, dialogo } = useConfirmar();
 
   // ── Onboarding interativo (primeira visita) ──
@@ -56,7 +60,6 @@ export default function Setup() {
 
   // Settings form
   const [form, setForm] = useState<UserSettings>(EMPTY);
-  const [settingsLoading, setSettingsLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const [finding, setFinding] = useState(false);
@@ -78,22 +81,21 @@ export default function Setup() {
   }, []);
 
   // Load settings
-  const veio = useRef(false);
+  // Sem ela o formulário não aparece: salvar em branco apagaria as chaves.
+  const [veio, setVeio] = useState(false);
   const buscarConfiguracao = useCallback(async () => {
     try {
       const data = await api('/api/settings');
-      veio.current = true;
+      setVeio(true);
       setForm({ ...EMPTY, ...data });
-    } catch { /* o Aviso mostra */ } finally {
-      setSettingsLoading(false);
-    }
+    } catch { /* o Aviso mostra */ }
   }, []);
   useEffect(() => {
     fetchStatus();
     buscarConfiguracao();
   }, [fetchStatus, buscarConfiguracao]);
   // Só repete o que não veio: o que a pessoa já digitou não pode sumir.
-  useTentar(() => { if (!veio.current) buscarConfiguracao(); });
+  useTentar(() => { if (!veio) buscarConfiguracao(); });
 
   // Poll while QR is showing
   useEffect(() => {
@@ -216,7 +218,9 @@ export default function Setup() {
       <PageHead title="Configuração" />
 
       <div className="mosaico">
-      <PluggySettingsCard />
+      <CasalCard />
+
+      <PluggySettingsCard convidado={convidado} />
 
       <PaymentMethodsCard />
 
@@ -304,19 +308,21 @@ export default function Setup() {
         </div>
       </Sheet>
 
-      {!settingsLoading && (
+      {veio && (
         <form onSubmit={handleSave}>
-          <Sheet title="Vocês e as chaves" Icon={KeyRound}>
+          <Sheet title={convidado ? 'Os nomes de vocês' : 'Vocês e as chaves'} Icon={KeyRound}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Text label="Ele" help="O nome que aparece nos balões escuros." value={form.husbandName} onChange={setField('husbandName')} />
               <Text label="Ela" help="O nome que aparece nos balões pêssego." value={form.wifeName} onChange={setField('wifeName')} />
+              {!convidado && (<>
               <Text label="Chave da Groq" help="Entende as mensagens do WhatsApp e do chat." value={form.groqApiKey} onChange={setField('groqApiKey')} type="password" />
               <Text label="Chave do Gemini" value={form.geminiApiKey} onChange={setField('geminiApiKey')} type="password" />
               <Text label="Token do Telegram" value={form.telegramToken} onChange={setField('telegramToken')} type="password" />
               <Text label="Token do Discord" value={form.discordToken} onChange={setField('discordToken')} type="password" />
+              </>)}
             </div>
             <div className="mt-5 flex items-center gap-4">
-              <button type="submit" disabled={saving} className="btn btn-ink iasconta-setup-save">{saving ? 'Salvando' : 'Salvar configuração'}</button>
+              <button type="submit" disabled={saving} className="btn btn-ink iasconta-setup-save">{saving ? 'Salvando' : convidado ? 'Salvar nomes' : 'Salvar configuração'}</button>
               {saveMsg && <p className={saveMsg === SAVED ? 'text-paid' : 'text-due'}>{saveMsg}</p>}
             </div>
           </Sheet>

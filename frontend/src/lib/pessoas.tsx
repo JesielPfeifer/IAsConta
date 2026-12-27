@@ -21,11 +21,12 @@ const primeiro = (s?: string | null) => (s || '').trim().split(/\s+/)[0] || '';
 const igual = (a: string, b: string) =>
   a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
 
-function resolver(settings: { husbandName?: string; wifeName?: string } | null, userName?: string): Nomes {
+function resolver(settings: { husbandName?: string; wifeName?: string } | null, userName?: string, person?: string | null): Nomes {
   const eu = primeiro(userName);
   const h = primeiro(settings?.husbandName);
   const w = primeiro(settings?.wifeName);
-  const souEla = Boolean(w && eu && igual(w, eu) && !igual(h, eu));
+  // Quem veio pelo convite disse quem é; nos outros, descobre pelo nome.
+  const souEla = person === 'WIFE' || (person !== 'HUSBAND' && Boolean(w && eu && igual(w, eu) && !igual(h, eu)));
   return {
     HUSBAND: h || (souEla ? 'Teu par' : eu || 'Tu'),
     WIFE: w || (souEla ? eu : 'Teu par'),
@@ -58,7 +59,7 @@ export function PessoasProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener(DATA_CHANGED_EVENT, aoMudar);
     return () => window.removeEventListener(DATA_CHANGED_EVENT, aoMudar);
-  }, [carregar, user?.id]);
+  }, [carregar, user?.id, user?.casal?.papel]);
 
   // Falhou? Tenta de novo sozinho, porque sem isso ninguém passa conta pro outro.
   useEffect(() => {
@@ -75,7 +76,7 @@ export function PessoasProvider({ children }: { children: ReactNode }) {
   }, []);
 
   if (!pronto) return null;
-  return <Contexto.Provider value={resolver(settings, user?.name)}>{children}</Contexto.Provider>;
+  return <Contexto.Provider value={resolver(settings, user?.name, user?.person)}>{children}</Contexto.Provider>;
 }
 
 export function usePessoas() {

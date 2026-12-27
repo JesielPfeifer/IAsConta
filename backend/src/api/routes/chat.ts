@@ -182,7 +182,7 @@ function quandoFoi(data: string, hoje: string): string {
  * "gastei 50 no mercado" vira lançamento na hora, sem passar pela IA.
  * Devolve null quando a mensagem é pergunta ou conversa.
  */
-async function anotar(user: { id: string; name: string }, mensagem: string): Promise<{ reply: string; created: boolean } | null> {
+async function anotar(user: { id: string }, login: NonNullable<Request["login"]>, mensagem: string): Promise<{ reply: string; created: boolean } | null> {
   const hoje = hojeNoBrasil();
   const { mensagem: frase, outroGasto } = separarOutroGasto(mensagem);
   const leitura = lerLancamento(frase, hoje);
@@ -230,8 +230,10 @@ async function anotar(user: { id: string; name: string }, mensagem: string): Pro
   }
 
   const settings = await prisma.userSettings.findUnique({ where: { userId: user.id }, select: { husbandName: true, wifeName: true } });
-  const eu = primeiroNome(user.name);
-  const souEla = Boolean(eu) && primeiroNome(settings?.wifeName) === eu && primeiroNome(settings?.husbandName) !== eu;
+  const eu = primeiroNome(login.name);
+  const souEla = login.person
+    ? login.person === "WIFE"
+    : Boolean(eu) && primeiroNome(settings?.wifeName) === eu && primeiroNome(settings?.husbandName) !== eu;
   await prisma.transaction.create({
     data: {
       amount: l.valor,
@@ -271,7 +273,7 @@ router.post("/", async (req: Request, res: Response) => {
       return;
     }
 
-    const anotado = await anotar(user, message);
+    const anotado = await anotar(user, req.login!, message);
     if (anotado) {
       res.json(anotado);
       return;

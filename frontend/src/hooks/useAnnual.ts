@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../api/client';
 import { useAutoRefresh } from './useAutoRefresh';
+import { useUltima } from './useUltima';
 
 export interface MonthData {
   month: string;
@@ -26,21 +27,23 @@ export function useAnnual(year?: number) {
   const [data, setData] = useState<AnnualData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const ultima = useUltima();
+  const refresh = useCallback(async (silent = false) => {
+    const vale = ultima();
+    if (!silent) setLoading(true);
     try {
       const params = year ? `?year=${year}` : '';
       const result = await api(`/api/annual${params}`);
-      setData(result);
+      if (vale()) setData(result);
     } catch (err) {
       console.error('Failed to fetch annual data:', err);
-      setData(null);
+      if (vale()) setData(null);
     } finally {
-      setLoading(false);
+      if (vale()) setLoading(false);
     }
-  }, [year]);
+  }, [year, ultima]);
 
-  useAutoRefresh(refresh, [year]);
+  useAutoRefresh(refresh, [year], { onPoll: () => refresh(true) });
 
   return { data, loading, refresh };
 }

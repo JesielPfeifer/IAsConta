@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../api/client';
 import { useAutoRefresh } from './useAutoRefresh';
+import { useUltima } from './useUltima';
 import { PLUGGY_POLL_MS, usePluggyAutoSync } from './usePluggyAutoSync';
 
 interface Summary {
@@ -80,7 +81,9 @@ export function useDashboard(month?: string) {
   const [tip, setTip] = useState<TipData | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const ultima = useUltima();
   const refresh = useCallback(async (silent = false) => {
+    const vale = ultima();
     if (!silent) setLoading(true);
     try {
       const params = month ? `?month=${encodeURIComponent(month)}` : '';
@@ -96,6 +99,7 @@ export function useDashboard(month?: string) {
         api(`/api/dashboard/tip${params}`).catch(() => null),
       ]);
 
+      if (!vale()) return;
       const percentage: PercentageItem[] = [
         { person: 'husband', expense: percentageRaw?.husband?.expense ?? 0, salary: percentageRaw?.husband?.salary ?? 0, percentage: percentageRaw?.husband?.percentage ?? 0 },
         { person: 'wife', expense: percentageRaw?.wife?.expense ?? 0, salary: percentageRaw?.wife?.salary ?? 0, percentage: percentageRaw?.wife?.percentage ?? 0 },
@@ -106,9 +110,9 @@ export function useDashboard(month?: string) {
       setYearAnalysis(yearAnalysisData);
       setTip(tipData);
     } finally {
-      if (!silent) setLoading(false);
+      if (vale()) setLoading(false);
     }
-  }, [month]);
+  }, [month, ultima]);
 
   // Polling só quando o sync automático (webhook da Pluggy) está ativo: aí os
   // dados mudam no servidor sem ação do usuário. Atualização silenciosa (sem

@@ -3,8 +3,8 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
-import { authMiddleware, setSessionCookie, clearSessionCookie } from "../middleware/auth.js";
-import { sendPasswordReset, sendPartnerInvite } from "../services/email.js";
+import { setSessionCookie, clearSessionCookie } from "../middleware/auth.js";
+import { sendPasswordReset } from "../services/email.js";
 
 import { checkAccountLock, recordFailedAttempt, resetFailedAttempts } from "../middleware/security.js";
 
@@ -69,7 +69,6 @@ const registerSchema = z.object({
   password: z.string().min(6, "Mínimo 6 caracteres"),
   name: z.string().min(2, "Nome obrigatório"),
   salary: z.number().positive().optional(),
-  partnerToken: z.string().optional(),
 });
 
 const loginSchema = z.object({
@@ -86,10 +85,6 @@ const resetPasswordSchema = z.object({
   password: z.string().min(6, "Mínimo 6 caracteres"),
 });
 
-const invitePartnerSchema = z.object({
-  email: z.string().email("Email inválido"),
-});
-
 router.post("/register", async (req: Request, res: Response) => {
   try {
     const data = registerSchema.parse(req.body);
@@ -102,51 +97,14 @@ router.post("/register", async (req: Request, res: Response) => {
 
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
-    let partnerId: string | null = null;
-    if (data.partnerToken) {
-      try {
-        const partnerPayload = jwt.verify(data.partnerToken, JWT_SECRET) as {
-          partnerId: string;
-          type: string;
-        };
-        if (partnerPayload.type !== "partner-invite") {
-          res.status(400).json({ error: "Token de convite inválido" });
-          return;
-        }
-        const partner = await prisma.user.findUnique({
-          where: { id: partnerPayload.partnerId },
-        });
-        if (!partner) {
-          res.status(404).json({ error: "Parceiro não encontrado" });
-          return;
-        }
-        if (partner.partnerId) {
-          res.status(409).json({ error: "Parceiro já possui um casal vinculado" });
-          return;
-        }
-        partnerId = partner.id;
-      } catch {
-        res.status(400).json({ error: "Token de convite inválido ou expirado" });
-        return;
-      }
-    }
-
     const user = await prisma.user.create({
       data: {
         email: data.email,
         password: hashedPassword,
         name: data.name,
         salary: data.salary ?? null,
-        partnerId,
       },
     });
-
-    if (partnerId) {
-      await prisma.user.update({
-        where: { id: partnerId },
-        data: { partnerId: user.id },
-      });
-    }
 
     await prisma.category.createMany({
       data: DEFAULT_CATEGORIES.map((cat) => ({
@@ -298,38 +256,5 @@ router.post("/reset-password", async (req: Request, res: Response) => {
     res.status(500).json({ error: "Erro interno" });
   }
 });
-
-router.post(
-  "/invite-partner",
-  authMiddleware,
-  async (req: Request, res: Response) => {
-    try {
-      const data = invitePartnerSchema.parse(req.body);
-      const user = req.user!;
-
-      if (user.partnerId) {
-        res.status(409).json({ error: "Você já possui um parceiro vinculado" });
-        return;
-      }
-
-      const inviteToken = jwt.sign(
-        { partnerId: user.id, type: "partner-invite" },
-        JWT_SECRET,
-        { expiresIn: "7d" }
-      );
-
-      sendPartnerInvite(data.email, user.name, inviteToken).catch(() => {});
-
-      res.json({ message: "Convite enviado com sucesso" });
-    } catch (err) {
-      if (err instanceof z.ZodError) {
-        res.status(400).json({ error: "Dados inválidos", details: err.errors });
-        return;
-      }
-      console.error(err);
-      res.status(500).json({ error: "Erro interno" });
-    }
-  }
-);
 
 export default router;

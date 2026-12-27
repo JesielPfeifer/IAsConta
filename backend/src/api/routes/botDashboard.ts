@@ -1,6 +1,7 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../../lib/prisma.js";
 import { botAuthMiddleware } from "../middleware/botAuth.js";
+import { donoDosDados } from "../../lib/casal.js";
 import { filterInternalTransfers, isCountableTx } from "./dashboard.js";
 
 const router = Router();
@@ -24,7 +25,7 @@ async function getBotUser(req?: Request) {
       where: { userId: requestedId, isActive: true },
     });
     if (wa) {
-      const user = await prisma.user.findUnique({ where: { id: wa.userId } });
+      const user = await prisma.user.findUnique({ where: { id: await donoDosDados(wa.userId) } });
       if (user) return user;
     }
     throw new Error("WhatsApp user not found or inactive");
@@ -36,7 +37,7 @@ async function getBotUser(req?: Request) {
     where: { isActive: true },
   });
   if (wa) {
-    const user = await prisma.user.findUnique({ where: { id: wa.userId } });
+    const user = await prisma.user.findUnique({ where: { id: await donoDosDados(wa.userId) } });
     if (user) return user;
   }
   

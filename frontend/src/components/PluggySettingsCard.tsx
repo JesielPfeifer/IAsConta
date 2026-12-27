@@ -57,7 +57,8 @@ function shortBankName(n: string | null): string {
   return first.replace(/[^a-z0-9]/g, '');
 }
 
-export default function PluggySettingsCard() {
+/** `convidado`: entrou pelo convite do casal, usa as chaves de quem convidou e não mexe nelas. */
+export default function PluggySettingsCard({ convidado = false }: { convidado?: boolean }) {
   const { perguntar, dialogo } = useConfirmar();
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
@@ -359,7 +360,7 @@ export default function PluggySettingsCard() {
         </div>
       )}
 
-      <details className="mt-4" open={!userConfigured}>
+      {!convidado && <details className="mt-4" open={!userConfigured}>
         <summary className="cursor-pointer font-semibold">Chaves da Pluggy</summary>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <div>
@@ -383,7 +384,7 @@ export default function PluggySettingsCard() {
           <button type="button" onClick={handleTest} disabled={testing} className="btn">{testing ? 'Testando' : 'Testar'}</button>
         </div>
         {testResult && <div className={`note mt-3 ${testResult.ok ? 'note-paid' : 'note-due'}`}>{testResult.message}</div>}
-      </details>
+      </details>}
 
       {canUse && (
         <details className="mt-4">

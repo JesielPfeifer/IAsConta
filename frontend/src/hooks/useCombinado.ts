@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { api } from '../api/client';
+import { useAtualizacao } from './useAtualizacao';
 import { useAutoRefresh } from './useAutoRefresh';
-import { PLUGGY_POLL_MS, usePluggyAutoSync } from './usePluggyAutoSync';
 
 export interface ContaAberta {
   id: string;
@@ -44,8 +44,7 @@ export function useCombinado() {
       if (esta === busca.current) setPronto(true);
     }
   }, []);
-  const autoSync = usePluggyAutoSync();
-  useAutoRefresh(carregar, [], { pollMs: PLUGGY_POLL_MS, enabled: autoSync });
+  useAutoRefresh(carregar, [], useAtualizacao());
 
   const pagar = (id: string, paga = true) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ isPaid: paga }) });
   const passar = (id: string, person: string) => api(`/api/bills/${id}`, { method: 'PUT', body: JSON.stringify({ person }) });
