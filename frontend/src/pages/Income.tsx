@@ -186,8 +186,8 @@ export default function Income() {
                 <span className="block text-[15px] text-ink-2">
                   {[b.category?.name, b.isRecurring && 'todo mês'].filter(Boolean).join(', ')}
                 </span>
-                <span className="mt-1 flex items-center gap-2 whitespace-nowrap text-[15px] text-ink-2 @min-[540px]:hidden">
-                  <Quem p={b.person} size={20} /> {dayjs(b.dueDate).format('DD/MM')}
+                <span className="mt-1 flex items-center gap-2 whitespace-nowrap text-[15px] text-ink-2 @min-[640px]:hidden">
+                  <Quem p={b.person} size={20} /> <span className="@min-[540px]:hidden">{dayjs(b.dueDate).format('DD/MM')}</span>
                 </span>
                 {!b.isReceived && (
                   <button type="button" onClick={() => toggleReceived(b)} className="btn btn-sm mt-2 @min-[540px]:!hidden">Recebi</button>

@@ -108,7 +108,7 @@ export default function Dashboard() {
   const [endingInst, setEndingInst] = useState<any>(null);
   const [endingInstError, setEndingInstError] = useState(false);
   const [loadingExtras, setLoadingExtras] = useState(true);
-  const { bancos, total: totalNoBanco, carregando: buscandoSaldo } = useSaldo();
+  const { bancos, total: totalNoBanco, carregando: buscandoSaldo, erro: erroSaldo, buscar: buscarSaldo } = useSaldo();
 
   const loadExtras = useCallback(async () => {
       try {
@@ -206,6 +206,8 @@ export default function Dashboard() {
           bancos={bancos}
           total={totalNoBanco}
           carregando={buscandoSaldo}
+          erro={erroSaldo}
+          onTentar={buscarSaldo}
           conferido={lastSync ? dayjs(lastSync).format('DD/MM [às] HH:mm') : ''}
           usado={balanceUsed > 0.005 ? `${formatCurrency(balanceUsed)} das contas do mês saíram do saldo que já estava no banco${balanceUsedEstimated ? ' (estimativa)' : ''}.` : ''}
         />
@@ -485,10 +487,12 @@ export default function Dashboard() {
 }
 
 /** O saldo, a primeira coisa da tela e a única em bloco cheio. */
-function Banco({ bancos, total, carregando, conferido, usado }: {
+function Banco({ bancos, total, carregando, erro, onTentar, conferido, usado }: {
   bancos: ContasDoBanco[];
   total: number;
   carregando: boolean;
+  erro: boolean;
+  onTentar: () => void;
   conferido: string;
   usado: string;
 }) {
@@ -500,6 +504,11 @@ function Banco({ bancos, total, carregando, conferido, usado }: {
       </div>
       {carregando ? (
         <p className="py-6 text-white/80" role="status">Perguntando o saldo ao banco</p>
+      ) : bancos.length === 0 && erro ? (
+        <div className="mt-3 space-y-3">
+          <p className="text-white/85" role="alert">Não deu pra buscar o saldo agora.</p>
+          <button type="button" onClick={onTentar} className="btn btn-sm">Tentar de novo</button>
+        </div>
       ) : bancos.length === 0 ? (
         <div className="mt-3 space-y-3">
           <p className="text-white/85">Conecta o banco pra ver o saldo aqui, sem precisar abrir o app dele.</p>

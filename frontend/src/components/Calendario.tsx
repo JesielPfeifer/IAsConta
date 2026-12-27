@@ -10,6 +10,8 @@ const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const chave = (d: Dayjs) => d.format('YYYY-MM-DD');
 const diaDaConta = (c: ContaAberta) => dayjs(c.dueDate).format('YYYY-MM-DD');
+/** Abre Contas no mês da conta, que pode não ser o de hoje. */
+const linkDaConta = (c: ContaAberta) => `/bills?mes=${dayjs(c.dueDate).format('YYYY-MM')}`;
 const atrasada = (c: ContaAberta) => !c.isPaid && quandoVence(c.dueDate).urgencia === 'atrasada';
 
 /** A cor é de quem a conta é. O vermelho passa na frente quando ela atrasou. */
@@ -23,7 +25,7 @@ function Conta({ c }: { c: ContaAberta }) {
   const { nome } = usePessoas();
   const situacao = c.isPaid ? 'paga' : quandoVence(c.dueDate).texto;
   return (
-    <Link to="/bills" title={`${c.name}, ${brl(c.amount)}, ${nome(c.person)}, ${situacao}`} className={`dia-conta ${corDaConta(c)}`}>
+    <Link to={linkDaConta(c)} title={`${c.name}, ${brl(c.amount)}, ${nome(c.person)}, ${situacao}`} className={`dia-conta ${corDaConta(c)}`}>
       <span className="line-clamp-2 font-semibold leading-tight">{c.name}</span>
       <span className="money block">{brl(c.amount)}</span>
       {atrasada(c) && <span className="block text-[13px] leading-tight">{situacao}</span>}
@@ -76,7 +78,7 @@ export function Semana({ contas }: { contas: ContaAberta[] }) {
         <ul className="mt-1.5 @min-[740px]:hidden">
           {daSemana.slice(0, 3).map((c) => (
             <li key={c.id}>
-              <Link to="/bills" className="flex items-center gap-2 py-1 text-[15px]">
+              <Link to={linkDaConta(c)} className="flex items-center gap-2 py-1 text-[15px]">
                 <span className={`dia-ponto ${corDaConta(c)}`} />
                 <span className="min-w-0 flex-1 truncate"><strong className="font-semibold">{c.name}</strong> <span className={atrasada(c) ? 'text-due' : ''}>{quandoVence(c.dueDate).texto}</span></span>
                 <span className="money font-semibold">{brl(c.amount)}</span>
@@ -150,7 +152,7 @@ export function CalendarioMes({ mes, contas, semLista = false, className = '' }:
         <ul className="mt-3 border-t border-line pt-1.5" aria-live="polite">
           {lista.slice(0, 5).map((c) => (
             <li key={c.id}>
-              <Link to="/bills" className="flex items-center gap-2.5 rounded-xl py-1.5 hover:bg-desk">
+              <Link to={linkDaConta(c)} className="flex items-center gap-2.5 rounded-xl py-1.5 hover:bg-desk">
                 <span className={`dia-ponto ${corDaConta(c)}`} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block truncate font-semibold">{c.name}</span>

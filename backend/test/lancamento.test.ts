@@ -95,6 +95,27 @@ test("aceita \"outro gasto\" no fim como resposta, sem sujar a descrição", () 
   assert.deepEqual(separarOutroGasto("gastei 80 no mercado"), { mensagem: "gastei 80 no mercado", outroGasto: false });
 });
 
+test("o número do cartão não vira um segundo valor", () => {
+  const ler = (frase: string) => {
+    const r = lerLancamento(frase, "2026-12-26");
+    return r?.ok ? [r.lancamento.valor, r.lancamento.descricao, r.lancamento.metodo] : r?.motivo;
+  };
+  assert.deepEqual(ler("gastei R$ 50 no mercado no crédito 3"), [50, "Mercado", "CREDITO_3"]);
+  assert.deepEqual(ler("gastei 50 reais na farmácia com cartão 4"), [50, "Farmácia", "CREDITO_4"]);
+  assert.deepEqual(ler("gastei 80 no mercado no cartao 3"), [80, "Mercado", "CREDITO_3"]);
+  assert.equal(ler("gastei R$ 50 no mercado e 30 na farmácia"), "valor");
+  assert.equal(ler("gastei R$ 50 no mercado e 3 na farmácia"), "valor");
+});
+
+test("mensagem enorme não trava a leitura de \"outro gasto\"", () => {
+  const virgulas = "gastei 50" + ",".repeat(400_000);
+  const antes = performance.now();
+  assert.equal(separarOutroGasto(virgulas).outroGasto, false);
+  assert.deepEqual(separarOutroGasto(`${virgulas} outro gasto`), { mensagem: "gastei 50", outroGasto: true });
+  assert.ok(performance.now() - antes < 500);
+  assert.equal(separarOutroGasto("outro gasto").outroGasto, false);
+});
+
 test("o bot do WhatsApp lê milhar sem ponto e não confunde posto com pós", () => {
   assert.equal(parseWithRegex("gastei 1250 reais no aluguel")?.amount, 1250);
   assert.equal(parseWithRegex("gastei 50.90 reais na feira")?.amount, 50.9);

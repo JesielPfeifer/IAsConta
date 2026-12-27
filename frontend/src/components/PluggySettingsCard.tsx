@@ -146,13 +146,14 @@ export default function PluggySettingsCard({ convidado = false }: { convidado?: 
     }
   }
 
-  async function handleConnect() {
+  /** Com itemId, entra de novo no mesmo banco em vez de criar outra conexão. */
+  async function handleConnect(itemId?: string | null) {
     setConnecting(true);
     setSyncMessage('');
     try {
       const { accessToken } = await api('/api/pluggy/connect-token', {
         method: 'POST',
-        body: JSON.stringify({}),
+        body: JSON.stringify(itemId ? { itemId } : {}),
       });
 
       // Load the Pluggy Connect widget script on demand
@@ -168,6 +169,7 @@ export default function PluggySettingsCard({ convidado = false }: { convidado?: 
 
       const handler = new (window as any).PluggyConnect({
         connectToken: accessToken,
+        ...(itemId ? { updateItem: itemId } : {}),
         onSuccess: async ({ itemId }: { itemId: string }) => {
           setSyncMessage('Banco conectado. Buscando os lançamentos.');
           try {
@@ -312,7 +314,7 @@ export default function PluggySettingsCard({ convidado = false }: { convidado?: 
                   {st.ok
                     ? <span className="tag mr-2">{st.label}</span>
                     : PEDE_LOGIN.includes(conn.status || '')
-                      ? <button type="button" onClick={handleConnect} disabled={connecting} className="btn btn-sm btn-ink mr-1">Entrar de novo</button>
+                      ? <button type="button" onClick={() => handleConnect(conn.itemId)} disabled={connecting || !conn.itemId} className="btn btn-sm btn-ink mr-1">Entrar de novo</button>
                       : <span className="tag tag-mark mr-2">{st.label}</span>}
                   {conn.itemId && (
                     <>
@@ -332,7 +334,7 @@ export default function PluggySettingsCard({ convidado = false }: { convidado?: 
           {syncMessage && <div className="note mt-4">{syncMessage}</div>}
 
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <button type="button" onClick={handleConnect} disabled={connecting} className="btn btn-ink">
+            <button type="button" onClick={() => handleConnect()} disabled={connecting} className="btn btn-ink">
               {connecting ? 'Abrindo' : 'Conectar um banco'}
             </button>
             {autoSync?.active ? (

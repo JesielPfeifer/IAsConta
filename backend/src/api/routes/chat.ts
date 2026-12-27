@@ -165,6 +165,8 @@ function answerDirectly(message: string, ctx: string): string | null {
   return null;
 }
 
+const TAMANHO_MAXIMO = 2000;
+
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const primeiroNome = (s?: string | null) => semAcento((s || "").trim().split(/\s+/)[0] || "");
 
@@ -249,8 +251,13 @@ router.post("/", async (req: Request, res: Response) => {
       history?: { role: string; content: string }[];
     };
 
-    if (!message || !message.trim()) {
+    if (typeof message !== "string" || !message.trim()) {
       res.status(400).json({ error: "Mensagem vazia" });
+      return;
+    }
+
+    if (message.length > TAMANHO_MAXIMO) {
+      res.status(400).json({ error: "Essa mensagem ficou grande demais. Manda em partes." });
       return;
     }
 

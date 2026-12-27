@@ -160,7 +160,10 @@ export default function Conversa() {
         )}
 
         {pronto && (todas.length > 0 || !erroContas) && (
-          <div className="shrink-0 px-3 pb-1 pt-3 md:px-6 md:pt-4"><div className="mx-auto max-w-[1280px]"><Semana contas={todas} /></div></div>
+          <div className="max-h-[42dvh] shrink-0 overflow-y-auto px-3 pb-1 pt-3 md:px-6 md:pt-4"><div className="mx-auto max-w-[1280px]"><Semana contas={todas} /></div></div>
+        )}
+        {pronto && erroContas && todas.length === 0 && (
+          <p className="note note-due mx-3 mt-3 shrink-0 md:mx-6 xl:hidden" role="alert">Não deu pra buscar as contas agora.</p>
         )}
 
         <div
@@ -207,7 +210,7 @@ export default function Conversa() {
                   <p className="text-ink-2">{reais(b.amount)}{minha ? ', e tá contigo.' : delaOuDele ? `, e tá com ${pessoas.nomeOutro}.` : ', da casa.'}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" disabled={ocupada === b.id} onClick={() => fazer(b.id, () => pagar(b.id))} className="btn btn-ink">Paguei</button>
-                    <button type="button" disabled={ocupada === b.id} onClick={() => fazer(b.id, () => passar(b.id, delaOuDele ? pessoas.eu : pessoas.outro))} className="btn">
+                    <button type="button" disabled={ocupada === b.id || !pessoas.certo} onClick={() => fazer(b.id, () => passar(b.id, delaOuDele ? pessoas.eu : pessoas.outro))} className="btn">
                       {delaOuDele ? 'Deixa comigo' : `Passar pra ${pessoas.nomeOutro}`}
                     </button>
                   </div>
