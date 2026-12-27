@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Target } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -20,7 +20,7 @@ import { useRecados, type Recado } from '../lib/recados';
 
 const reais = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-/** Quantas mensagens a conversa mostra. Os gastos mais antigos ficam em Gastos. */
+/** Quantas mensagens a conversa mostra de cada vez. */
 const QUANTOS = 40;
 
 type Item = { id: string; dia: string; hora: string; gasto?: Transaction; recado?: Recado };
@@ -101,7 +101,7 @@ export default function Conversa() {
   const { resumo, meta } = useResumo(mes);
   const saldo = useSaldo();
   const { falas, pensando } = useChat();
-  const { recados, apagar } = useRecados();
+  const { juntos, recados, visto, apagar } = useRecados();
   const { perguntar, dialogo } = useConfirmar();
   const [ocupada, setOcupada] = useState('');
   const [erro, setErro] = useState('');
@@ -109,16 +109,19 @@ export default function Conversa() {
   const fim = useRef<HTMLDivElement>(null);
 
   // Gasto tem só o dia; dentro do dia vale a hora em que ele foi anotado.
-  const recentes = useMemo(() => {
-    const itens: Item[] = [
+  const itens = useMemo(() => {
+    const lista: Item[] = [
       ...transactions.map((t) => ({ id: t.id, dia: dayjs(t.date).format('YYYY-MM-DD'), hora: t.createdAt || t.date, gasto: t })),
       ...recados.map((r) => ({ id: r.id, dia: dayjs(r.createdAt).format('YYYY-MM-DD'), hora: r.createdAt, recado: r })),
     ];
-    return itens
-      .filter((i) => i.dia.startsWith(mes))
-      .sort((a, b) => a.dia.localeCompare(b.dia) || a.hora.localeCompare(b.hora))
-      .slice(-QUANTOS);
-  }, [transactions, recados, mes]);
+    return lista.sort((a, b) => a.dia.localeCompare(b.dia) || a.hora.localeCompare(b.hora));
+  }, [transactions, recados]);
+  // Recado que chegou desde a última vez aparece sempre, mesmo com muita coisa depois dele.
+  const [vistoAoAbrir] = useState(visto);
+  const [quantos, setQuantos] = useState(QUANTOS);
+  const novoMaisAntigo = itens.findIndex((i) => i.recado && !i.recado.meu && i.recado.createdAt > vistoAoAbrir);
+  const mostra = Math.max(quantos, novoMaisAntigo < 0 ? 0 : itens.length - novoMaisAntigo);
+  const recentes = itens.slice(-mostra);
   const gastosNaTela = recentes.filter((i) => i.gasto).length;
   const atrasadas = contas.filter((b) => quandoVence(b.dueDate).urgencia === 'atrasada');
 
@@ -137,11 +140,31 @@ export default function Conversa() {
     if (el.firstElementChild) olho.observe(el.firstElementChild);
     return () => olho.disconnect();
   }, []);
-  // Escrever, pro app ou pra outra pessoa, sempre leva pro fim.
-  const meuUltimo = [...recados].reverse().find((r) => r.meu)?.id;
+  // Escrever, pro app ou pra outra pessoa, sempre leva pro fim. Apagar não.
   useEffect(() => {
-    if (falas.length > 0 || meuUltimo) fim.current?.scrollIntoView({ block: 'end' });
-  }, [falas, pensando, meuUltimo]);
+    if (falas.length > 0) fim.current?.scrollIntoView({ block: 'end' });
+  }, [falas, pensando]);
+  const meuUltimo = [...recados].reverse().find((r) => r.meu)?.createdAt || '';
+  const meuAnterior = useRef('');
+  useEffect(() => {
+    if (meuUltimo > meuAnterior.current) fim.current?.scrollIntoView({ block: 'end' });
+    meuAnterior.current = meuUltimo;
+  }, [meuUltimo]);
+
+  // As mais antigas entram por cima, e o que a pessoa estava lendo fica no lugar.
+  const antes = useRef<{ altura: number; topo: number } | null>(null);
+  function verAntigas() {
+    const el = rolagem.current;
+    if (el) antes.current = { altura: el.scrollHeight, topo: el.scrollTop };
+    noFim.current = false;
+    setQuantos(mostra + QUANTOS);
+  }
+  useLayoutEffect(() => {
+    const el = rolagem.current;
+    if (!el || !antes.current) return;
+    el.scrollTop = antes.current.topo + el.scrollHeight - antes.current.altura;
+    antes.current = null;
+  }, [quantos]);
 
   async function fazer(id: string, acao: () => Promise<unknown>) {
     setOcupada(id);
@@ -210,7 +233,10 @@ export default function Conversa() {
               </Balao>
             ) : (
               <>
-                {transactions.length > gastosNaTela && (
+                {juntos && itens.length > recentes.length && (
+                  <button type="button" onClick={verAntigas} className="btn btn-sm self-center">Ver as mais antigas</button>
+                )}
+                {!juntos && transactions.length > gastosNaTela && (
                   <Link to="/transactions" className="btn btn-sm self-center">Ver os {transactions.length} do mês</Link>
                 )}
                 {recentes.map((i) => {

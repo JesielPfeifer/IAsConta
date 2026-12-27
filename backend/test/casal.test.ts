@@ -275,3 +275,13 @@ test("o casal do convite aparece em /couple, e o WhatsApp de quem veio pelo conv
   for (const valor of [40, 41]) assert.equal(lista.find((t: any) => t.amount === valor)?.person, "WIFE", String(valor));
   await prisma.whatsAppUser.delete({ where: { id: instancia.id } });
 });
+
+test("gasto que não deu pra anotar vai como recado, e quem escreveu fica sabendo", opcoes, async () => {
+  const { caio, marina, codigo } = await casal();
+  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo });
+  const { corpo } = await marina.pede("POST", "/api/recados", { texto: "gastei -50 no mercado" });
+  assert.equal(corpo.created, false);
+  assert.match(corpo.reply, /não anotei nada/);
+  assert.equal((await caio.pede("GET", "/api/recados")).corpo.at(-1).texto, "gastei -50 no mercado");
+  assert.equal((await marina.pede("POST", "/api/recados", { texto: "Bom dia" })).corpo.reply, undefined);
+});

@@ -66,7 +66,8 @@ router.post("/", async (req: Request, res: Response) => {
       data: { autorId: req.login!.id, paraId: par, texto },
       select: CAMPOS,
     });
-    res.status(201).json({ created: false, recado: paraTela(req)(recado) });
+    // Parecia gasto e não deu pra anotar: o recado vai igual, e quem escreveu fica sabendo.
+    res.status(201).json({ created: false, recado: paraTela(req)(recado), reply: anotado?.reply });
   } catch (err) {
     if (err instanceof z.ZodError) {
       res.status(400).json({ error: "O recado precisa ter de 1 a 1000 letras." });

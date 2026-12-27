@@ -68,7 +68,8 @@ export function Compor({ recados = false }: { recados?: boolean }) {
     setMandando(true);
     try {
       const r = await mandar(mensagem);
-      setTexto('');
+      // Se a pessoa já começou outra mensagem enquanto esta ia, a nova fica.
+      setTexto((agora) => (agora.trim() === mensagem ? '' : agora));
       if (r.reply) setAviso(r.reply);
     } catch (err) {
       // O texto fica no campo: ninguém perde o que escreveu.
@@ -96,7 +97,7 @@ export function Compor({ recados = false }: { recados?: boolean }) {
           placeholder={paraOutro ? `Recado pra ${nomeOutro}, ou um gasto` : 'gastei 50 no mercado'}
           aria-label={paraOutro ? `Recado pra ${nomeOutro}, ou um gasto` : 'Gasto ou pergunta'}
           aria-describedby={aviso ? idAviso : undefined}
-          maxLength={1000}
+          maxLength={paraOutro ? 1000 : 2000}
           enterKeyHint="send"
           autoComplete="off"
         />
