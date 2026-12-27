@@ -215,7 +215,7 @@ export default function Dashboard() {
           <Cell cor="entrada" label="Entrou" hint={incomeTx.length > 0 ? plural(incomeTx.length, 'entrada', 'entradas') : undefined}>
             <Figure value={totalIncome} />
           </Cell>
-          <Cell cor="gasto" label="Saiu" hint={semBills ? undefined : saiuDetalhe}>
+          <Cell cor="gasto" label={mesAtual ? 'Contas e gastos' : 'Saiu'} hint={semBills ? undefined : saiuDetalhe}>
             <Figure value={totalExpense} />
           </Cell>
           <Cell
@@ -247,9 +247,9 @@ export default function Dashboard() {
           </div>
           <ul className="mt-2 divide-y divide-warn/20">
             {pixReceived.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-3 py-2">
-                <span className="min-w-0 truncate">{dayjs(t.date).format('DD/MM')} {t.description}</span>
-                <span className="flex shrink-0 items-center gap-3">
+              <li key={t.id} className="flex flex-col justify-between gap-2 py-2 sm:flex-row sm:items-center sm:gap-3">
+                <span className="min-w-0 break-words">{dayjs(t.date).format('DD/MM')} {t.description}</span>
+                <span className="flex shrink-0 items-center justify-between gap-3">
                   <span className="money font-semibold">{formatCurrency(Math.abs(t.amount))}</span>
                   <button type="button" onClick={() => addPixAsIncome(t.id)} disabled={pixAddingId === t.id} className="btn btn-sm">
                     {pixAddingId === t.id ? 'Somando' : 'Sim, somar'}

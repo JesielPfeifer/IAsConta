@@ -791,6 +791,41 @@
   }
 }
 
+/* Celular baixo: a conversa precisa do espaço, e a atrasada já aparece nela com os botões. */
+@media (max-height: 740px) and (max-width: 767px) {
+  .semana-lista {
+    display: none;
+  }
+}
+
+/* No dedo, o alvo tem pelo menos 44px, mesmo quando o desenho é menor. */
+@media (pointer: coarse) {
+  .btn-sm,
+  .seg > * {
+    min-height: 44px;
+  }
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+  .ledger input[type='checkbox'] {
+    position: relative;
+  }
+  .ledger input[type='checkbox']::before,
+  .ledger .link::before {
+    content: '';
+    position: absolute;
+    inset: -11px -9px;
+  }
+  .ledger .link {
+    position: relative;
+  }
+}
+
 /* Tabela de muitos valores em celular estreito: aperta o espaço antes de sair do bloco. */
 @container (max-width: 350px) {
   .ledger-justa th,

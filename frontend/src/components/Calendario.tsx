@@ -75,7 +75,7 @@ export function Semana({ contas }: { contas: ContaAberta[] }) {
         ))}
       </ol>
       {daSemana.length > 0 && (
-        <ul className="mt-1.5 @min-[740px]:hidden">
+        <ul className="semana-lista mt-1.5 @min-[740px]:hidden">
           {daSemana.slice(0, 3).map((c) => (
             <li key={c.id}>
               <Link to={linkDaConta(c)} className="flex items-center gap-2 py-1 text-[15px]">

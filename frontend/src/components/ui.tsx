@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronLeft, ChevronRight, House, X, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, House, X, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { usePessoas, type Pessoa } from '../lib/pessoas';
@@ -124,25 +124,27 @@ export function OpcoesQuem() {
  * A dupla: o mascote e a marca. Dois balões encostados, um de cada um de vocês,
  * nas mesmas cores que cada um tem na conversa.
  */
-export function Dupla({ size = 64, contorno = '#ffffff', clara = false, className = '' }: {
+export function Dupla({ size = 64, contorno = '#ffffff', clara = false, seria = false, className = '' }: {
   /** Largura em pixels. */
   size?: number;
   /** Cor do fundo onde ela está: separa um balão do outro. */
   contorno?: string;
   /** Em fundo escuro, o balão de trás fica branco. */
   clara?: boolean;
+  /** Boca reta: quando algo não deu certo. */
+  seria?: boolean;
   className?: string;
 }) {
   return (
     <svg width={size} height={size * 0.8} viewBox="0 0 127 101" fill="none" aria-hidden="true" className={`shrink-0 ${className}`}>
       <path d="M74 6h24c15 0 25 10 25 24v7c0 10-4 17-11 21l3 13c.4 2-1.8 3.4-3.4 2.2L97 62H74c-15 0-25-10-25-24v-8c0-14 10-24 25-24z" fill={clara ? '#ffffff' : '#20242a'}/>
       <g fill={clara ? '#20242a' : '#fff'}><ellipse cx="85" cy="29" rx="4.1" ry="5.2"/><ellipse cx="104" cy="29" rx="4.1" ry="5.2"/></g>
-      <path d="M89 41c3 4.2 9 4.2 12 0" fill="none" stroke={clara ? '#20242a' : '#fff'} strokeWidth="3.4" strokeLinecap="round"/>
+      <path d={seria ? 'M90 43h10' : 'M89 41c3 4.2 9 4.2 12 0'} fill="none" stroke={clara ? '#20242a' : '#fff'} strokeWidth="3.4" strokeLinecap="round"/>
       <g fill="#ff8a65"><circle cx="112.5" cy="38.5" r="3.6"/></g>
       <path d="M29 30h25c15 0 25 10 25 24v6c0 14-10 24-25 24H34L18.6 96.2C17 97.4 14.8 96 15.2 94l3-13C10 77 4 69.5 4 60v-6c0-14 10-24 25-24z" fill="#ff8a65" stroke={contorno} strokeWidth="5" style={{ paintOrder: 'stroke' }}/>
       <g fill="#20242a"><ellipse cx="33" cy="53" rx="4.300" ry="5.4"/><ellipse cx="53" cy="53" rx="4.300" ry="5.4"/></g>
       <g fill="#fff"><circle cx="34.8" cy="51" r="1.5"/><circle cx="54.8" cy="51" r="1.5"/></g>
-      <path d="M36 65.5c4 5.5 11 5.5 15 0" fill="none" stroke="#20242a" strokeWidth="3.5" strokeLinecap="round"/>
+      <path d={seria ? 'M37 67.5h13' : 'M36 65.5c4 5.5 11 5.5 15 0'} fill="none" stroke="#20242a" strokeWidth="3.5" strokeLinecap="round"/>
       <g fill="#e0532b" opacity=".55"><circle cx="24" cy="62.5" r="4"/><circle cx="62" cy="62.5" r="4"/></g>
     </svg>
   );
@@ -194,7 +196,7 @@ export function PageHead({ title, beside, note, children }: {
           <h1 className="h-page flex items-center">
             {comVolta && (
               <Link to="/mais" aria-label="Voltar pra Mais" className="icon-btn -ml-2 mr-1 md:!hidden">
-                <ChevronLeft className="h-5 w-5" />
+                <ArrowLeft className="h-5 w-5" />
               </Link>
             )}
             {title}

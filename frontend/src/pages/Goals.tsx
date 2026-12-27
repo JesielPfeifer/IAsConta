@@ -157,7 +157,7 @@ export default function Goals() {
                     >
                       <span className="cell-label block">{label.toLowerCase()}</span>
                       <span className={`money ${currentAmount > 0 ? 'font-semibold' : ''}`}>
-                        {currentAmount > 0 ? currentAmount.toLocaleString('pt-BR') : '0'}
+                        {currentAmount > 0 ? currentAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0'}
                       </span>
                     </button>
                   );
@@ -171,7 +171,7 @@ export default function Goals() {
       )}
 
       {showModal && (
-        <Dialog title="Nova meta" onClose={() => setShowModal(false)}>
+        <Dialog cor="meta" title="Nova meta" onClose={() => setShowModal(false)}>
           <form onSubmit={handleCreate} className="dialog-body space-y-4">
             {erro && <p className="note note-due" role="alert">{erro}</p>}
             <Field label="Pra quê?">
