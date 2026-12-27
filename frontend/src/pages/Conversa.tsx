@@ -83,10 +83,20 @@ export default function Conversa() {
   const atrasadas = contas.filter((b) => quandoVence(b.dueDate).urgencia === 'atrasada');
 
   // Dado novo só rola a tela de quem já estava no fim: quem subiu pra ler fica onde está.
+  // O saldo e a semana chegam depois e encolhem a conversa, por isso olha o tamanho e não só os dados.
+  const rolagem = useRef<HTMLDivElement>(null);
   const noFim = useRef(true);
+  const altura = useRef(0);
   useEffect(() => {
-    if (noFim.current) fim.current?.scrollIntoView({ block: 'end' });
-  }, [recentes, atrasadas.length]);
+    const el = rolagem.current;
+    if (!el) return;
+    const segue = () => { if (noFim.current) el.scrollTop = el.scrollHeight; };
+    segue();
+    const olho = new ResizeObserver(segue);
+    olho.observe(el);
+    if (el.firstElementChild) olho.observe(el.firstElementChild);
+    return () => olho.disconnect();
+  }, []);
   // Conversar com o app sempre leva pro fim.
   useEffect(() => {
     if (falas.length > 0) fim.current?.scrollIntoView({ block: 'end' });
@@ -140,9 +150,12 @@ export default function Conversa() {
 
         <div
           className="esmaece min-h-0 flex-1 overflow-y-auto px-3 md:px-6"
+          ref={rolagem}
           onScroll={(e) => {
             const el = e.currentTarget;
-            noFim.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) noFim.current = true;
+            else if (el.scrollTop < altura.current - 2) noFim.current = false;
+            altura.current = el.scrollTop;
           }}
         >
           <div className="mx-auto flex min-h-full max-w-[1280px] flex-col justify-end gap-2.5 py-4">
