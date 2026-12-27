@@ -715,10 +715,11 @@ function internalTransferPairWhere(
 async function getHouseholdNames(userId: string): Promise<string[]> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { name: true, partnerId: true },
+    select: { name: true, partnerId: true, householdGuest: { select: { name: true } } },
   });
   const names: string[] = [];
   if (user?.name) names.push(user.name);
+  if (user?.householdGuest?.name) names.push(user.householdGuest.name);
   if (user?.partnerId) {
     const partner = await prisma.user.findUnique({
       where: { id: user.partnerId },

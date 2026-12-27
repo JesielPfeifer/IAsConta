@@ -96,13 +96,18 @@ router.get("/couple", async (req: Request, res: Response) => {
   try {
     const user = req.login!;
 
-    if (!user.partnerId) {
+    const casal = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { householdOwnerId: true, householdGuest: { select: { id: true } } },
+    });
+    const parId = casal?.householdOwnerId ?? casal?.householdGuest?.id ?? user.partnerId;
+    if (!parId) {
       res.status(400).json({ error: "Usuário não possui parceiro vinculado" });
       return;
     }
 
     const partner = await prisma.user.findUnique({
-      where: { id: user.partnerId },
+      where: { id: parId },
       select: {
         id: true,
         email: true,

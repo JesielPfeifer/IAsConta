@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { logger } from "../../lib/logger.js";
 import { hashDoConvite, ladoDoDono, novoConvite, primeiroNome } from "../../lib/casal.js";
+import { clearSettingsCache } from "../services/settings.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { rateLimitMiddleware } from "../middleware/security.js";
 
@@ -26,8 +27,8 @@ function responderErro(res: Response, err: unknown) {
     // Dois aceites ao mesmo tempo: o índice único deixa passar só um.
     res.status(409).json({ error: "Esse convite já foi usado." });
   } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
-    // Dois aceites cruzados: o banco deixou passar um e desfez o outro.
-    res.status(409).json({ error: "Alguém aceitou um convite ao mesmo tempo. Tenta de novo." });
+    // Dois pedidos cruzados: o banco deixou passar um e desfez o outro.
+    res.status(409).json({ error: "Alguém mexeu nisso ao mesmo tempo. Tenta de novo." });
   } else {
     logger.error("[casal] erro:", err);
     res.status(500).json({ error: "Erro interno" });
@@ -119,8 +120,6 @@ router.post("/convite/aceitar", async (req: Request, res: Response) => {
     const login = req.login!;
     const dono = await buscarConvite(codigo);
     if (dono.id === login.id) throw new Recusa(400, "Esse link é pra outra pessoa abrir, com o login dela.");
-    const lado = ladoDoDono(dono);
-    const person = lado === "HUSBAND" ? "WIFE" : "HUSBAND";
 
     await prisma.$transaction(async (tx) => {
       const eu = await tx.user.findUniqueOrThrow({
@@ -128,6 +127,14 @@ router.post("/convite/aceitar", async (req: Request, res: Response) => {
         select: { householdOwnerId: true, householdGuest: { select: { id: true } } },
       });
       if (eu.householdOwnerId || eu.householdGuest) throw new Recusa(409, "Tu já divide as contas com alguém. Separa antes de aceitar outro convite.");
+
+      // Lido aqui dentro: um nome salvo em Configuração neste instante não pode voltar atrás.
+      const { name, settings } = await tx.user.findUniqueOrThrow({
+        where: { id: dono.id },
+        select: { name: true, settings: { select: { husbandName: true, wifeName: true } } },
+      });
+      const lado = ladoDoDono({ name, settings });
+      const person = lado === "HUSBAND" ? "WIFE" : "HUSBAND";
 
       // Consome o convite: se outro aceite chegou antes, nenhuma linha casa.
       const usado = await tx.user.updateMany({
@@ -142,11 +149,12 @@ router.post("/convite/aceitar", async (req: Request, res: Response) => {
 
       // Preenche só os nomes que faltavam em Configuração.
       const nomes = {
-        husbandName: dono.settings?.husbandName || primeiroNome(person === "HUSBAND" ? login.name : dono.name),
-        wifeName: dono.settings?.wifeName || primeiroNome(person === "WIFE" ? login.name : dono.name),
+        husbandName: settings?.husbandName || primeiroNome(person === "HUSBAND" ? login.name : name),
+        wifeName: settings?.wifeName || primeiroNome(person === "WIFE" ? login.name : name),
       };
       await tx.userSettings.upsert({ where: { userId: dono.id }, update: nomes, create: { userId: dono.id, ...nomes } });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    clearSettingsCache();
     res.json({ ok: true });
   } catch (err) {
     responderErro(res, err);
@@ -157,15 +165,17 @@ router.post("/convite/aceitar", async (req: Request, res: Response) => {
 router.delete("/", async (req: Request, res: Response) => {
   try {
     const id = req.login!.id;
-    const convidado = await prisma.user.findFirst({
-      where: { OR: [{ id, householdOwnerId: { not: null } }, { householdOwnerId: id }] },
-      select: { id: true, householdOwnerId: true },
-    });
-    if (!convidado) throw new Recusa(409, "Tu não tá dividindo as contas com ninguém.");
-    await prisma.user.updateMany({
-      where: { id: { in: [convidado.id, convidado.householdOwnerId!] } },
-      data: { householdOwnerId: null, person: null },
-    });
+    await prisma.$transaction(async (tx) => {
+      const convidado = await tx.user.findFirst({
+        where: { OR: [{ id, householdOwnerId: { not: null } }, { householdOwnerId: id }] },
+        select: { id: true, householdOwnerId: true },
+      });
+      if (!convidado) throw new Recusa(409, "Tu não tá dividindo as contas com ninguém.");
+      const par = [convidado.id, convidado.householdOwnerId!];
+      await tx.user.updateMany({ where: { id: { in: par } }, data: { householdOwnerId: null, person: null } });
+      // Contas antigas ainda podem ter a ligação do convite por e-mail, que mostra o salário do outro.
+      await tx.user.updateMany({ where: { id: { in: par }, partnerId: { in: par } }, data: { partnerId: null } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     res.json({ ok: true });
   } catch (err) {
     responderErro(res, err);

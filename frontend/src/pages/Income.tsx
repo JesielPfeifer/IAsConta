@@ -55,8 +55,8 @@ export default function Income() {
     setSelected(new Set());
   }
 
-  async function loadEntries() {
-    setLoading(true);
+  async function loadEntries(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const data = await api('/api/income-entries');
       setEntries(Array.isArray(data) ? data : []);
@@ -64,7 +64,7 @@ export default function Income() {
     finally { setLoading(false); }
   }
 
-  useAutoRefresh(loadEntries, []);
+  useAutoRefresh(loadEntries, [], { onPoll: () => loadEntries(true) });
 
   async function toggleReceived(entry: IncomeEntry) {
     await api(`/api/income-entries/${entry.id}`, {

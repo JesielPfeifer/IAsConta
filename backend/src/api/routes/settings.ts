@@ -1,6 +1,7 @@
 import { logger } from '../../lib/logger.js';
 import { Router, Request, Response } from "express";
 import { prisma } from "../../lib/prisma.js";
+import { clearSettingsCache } from "../services/settings.js";
 import { authMiddleware } from "../middleware/auth.js";
 
 const router = Router();
@@ -95,6 +96,8 @@ router.put("/", async (req: Request, res: Response) => {
       update: data as any,
       create: { userId, ...(data as any) },
     });
+
+    clearSettingsCache();
 
     // Never echo the secret back to the client
     res.json(paraQuemPediu(req, settings as unknown as Record<string, unknown>));

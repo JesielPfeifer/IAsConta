@@ -42,8 +42,8 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await api('/api/fixed-incomes');
       setIncomes(Array.isArray(data) ? data : []);
@@ -54,7 +54,7 @@ export default function FixedIncomesCard({ className = '' }: { className?: strin
     }
   }, []);
 
-  useAutoRefresh(load, []);
+  useAutoRefresh(load, [], { onPoll: () => load(true) });
 
   function flash(ok: boolean, text: string) {
     setMsg({ ok, text });

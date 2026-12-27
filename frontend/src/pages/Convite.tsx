@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { CalendarClock, ShoppingBasket, Target } from 'lucide-react';
 import { Brand, Dupla, Loading, Selo } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
-import { esquecerConvite, lerConvite, verConvite, type Convite as Dados } from '../lib/convite';
+import { conviteMorreu, esquecerConvite, lerConvite, verConvite, type Convite as Dados } from '../lib/convite';
 
 /** Quem recebeu o link cai aqui, com ou sem login. */
 export default function Convite() {
@@ -14,6 +14,20 @@ export default function Convite() {
   const [convite, setConvite] = useState<Dados | null>(null);
   const [erro, setErro] = useState('');
   const [aceitando, setAceitando] = useState(false);
+  /** O convite pode estar bom: falhou só a busca. */
+  const [tentarDeNovo, setTentarDeNovo] = useState(false);
+  /** Já aceitou no servidor: o convite serve uma vez, então daqui em diante só falta abrir o app. */
+  const [aceito, setAceito] = useState(false);
+
+  const buscar = useCallback(() => {
+    setErro('');
+    setTentarDeNovo(false);
+    verConvite(codigo).then(setConvite).catch((e: Error) => {
+      setErro(e.message);
+      if (conviteMorreu(e)) esquecerConvite();
+      else setTentarDeNovo(true);
+    });
+  }, [codigo]);
 
   useEffect(() => {
     // Tira o código da barra de endereço: já está guardado na aba.
@@ -22,19 +36,28 @@ export default function Convite() {
       setErro('Esse link veio incompleto. Pede pra mandar de novo.');
       return;
     }
-    verConvite(codigo).then(setConvite).catch((e: Error) => { setErro(e.message); esquecerConvite(); });
-  }, [codigo]);
+    buscar();
+  }, [codigo, buscar]);
 
   async function aceitar() {
     setAceitando(true);
     setErro('');
     try {
-      await api('/api/casal/convite/aceitar', { method: 'POST', body: JSON.stringify({ codigo }) });
-      esquecerConvite();
-      await atualizar();
-      navigate('/conversa', { replace: true });
+      if (!aceito) {
+        await api('/api/casal/convite/aceitar', { method: 'POST', body: JSON.stringify({ codigo }) });
+        setAceito(true);
+        esquecerConvite();
+      }
     } catch (e) {
       setErro((e as Error).message);
+      setAceitando(false);
+      return;
+    }
+    try {
+      await atualizar();
+      navigate('/conversa', { replace: true });
+    } catch {
+      setErro('Vocês já tão dividindo as contas. Só não deu pra abrir o app agora.');
       setAceitando(false);
     }
   }
@@ -54,7 +77,10 @@ export default function Convite() {
               <>
                 <h1 className="h-page">Não deu pra abrir o convite</h1>
                 <p className="mt-2 text-ink-2">{erro}</p>
-                <Link to={user ? '/conversa' : '/login'} className="btn btn-ink mt-5">{user ? 'Voltar pro app' : 'Entrar'}</Link>
+                <div className="mt-5 flex flex-wrap gap-2.5">
+                  {tentarDeNovo && <button type="button" onClick={buscar} className="btn btn-ink">Tentar de novo</button>}
+                  <Link to={user ? '/conversa' : '/login'} className={`btn ${tentarDeNovo ? '' : 'btn-ink'}`}>{user ? 'Voltar pro app' : 'Entrar'}</Link>
+                </div>
               </>
             ) : (
               <>
@@ -70,8 +96,8 @@ export default function Convite() {
                 {erro && <p className="note note-due mt-3" role="alert">{erro}</p>}
                 {user ? (
                   <>
-                    <button type="button" disabled={aceitando} onClick={aceitar} className="btn btn-ink mt-5 min-h-[54px] w-full">Dividir com {convite.de}</button>
-                    {convite.tu && <p className="mt-3 text-[14.5px] text-ink-2">Lá tu aparece como <strong className="font-semibold">{convite.tu}</strong>.</p>}
+                    <button type="button" disabled={aceitando} onClick={aceitar} className="btn btn-ink mt-5 min-h-[54px] w-full">{aceito ? 'Abrir o app' : `Dividir com ${convite.de}`}</button>
+                    {!aceito && convite.tu && <p className="mt-3 text-[14.5px] text-ink-2">Lá tu aparece como <strong className="font-semibold">{convite.tu}</strong>.</p>}
                     <p className="mt-3 text-[14.5px] text-ink-2">
                       Tu entrou como {user.email}. Se tu já anotou coisa nesse login, ela fica guardada e volta se vocês se separarem no app.
                     </p>

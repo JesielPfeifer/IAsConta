@@ -6,6 +6,7 @@ import { api } from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useCombinado } from '../hooks/useCombinado';
 import { useAtualizacao } from '../hooks/useAtualizacao';
+import { useUltima } from '../hooks/useUltima';
 import { PLUGGY_POLL_MS, usePluggyAutoSync } from '../hooks/usePluggyAutoSync';
 import { useSaldo } from '../hooks/useSaldo';
 import { useTransactions, type Transaction } from '../hooks/useTransactions';
@@ -51,14 +52,17 @@ interface Meta { id: string; name: string; savedAmount: number; totalAmount: num
 function useResumo(month: string) {
   const [resumo, setResumo] = useState<Resumo | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
+  const ultima = useUltima();
   const carregar = useCallback(async () => {
+    const vale = ultima();
     const [s, g] = await Promise.all([
       api(`/api/dashboard/summary?month=${month}`).catch(() => null),
       api('/api/goals').catch(() => []),
     ]);
+    if (!vale()) return;
     setResumo(s);
     setMeta((Array.isArray(g) ? (g as Meta[]) : []).find((m) => m.totalAmount > m.savedAmount) || null);
-  }, [month]);
+  }, [month, ultima]);
   useAutoRefresh(carregar, [month], useAtualizacao());
   return { resumo, meta };
 }

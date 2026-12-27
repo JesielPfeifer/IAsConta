@@ -15,6 +15,9 @@ interface User {
   casal?: { papel: 'sozinho' | 'dono' | 'convidado'; outro: string | null };
 }
 
+/** O login deu certo no servidor, mas não deu pra buscar quem é. Não pode repetir o cadastro. */
+export class EntrouSemDados extends Error {}
+
 interface AuthContextType {
   user: User | null;
   loading: boolean;
@@ -24,6 +27,8 @@ interface AuthContextType {
   updateUser: (patch: Partial<User>) => void;
   /** Busca de novo quem está logado (ex.: depois de aceitar o convite). */
   atualizar: () => Promise<void>;
+  /** Depois do login: busca quem entrou e segue pro app, ou pro convite. */
+  entrar: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -32,28 +37,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
-  // Um login/registro pode acontecer enquanto a sondagem inicial de /me ainda
-  // está no ar; a resposta atrasada dela não pode sobrescrever o usuário novo
-  // nem derrubar a navegação para /login.
-  const authChangedRef = useRef(false);
+  // Entrar ou sair muda a sessão; resposta de /me pedida antes disso é de outra
+  // sessão e não pode trazer de volta quem saiu nem derrubar quem entrou.
+  const sessao = useRef(0);
+
+  const buscarEu = useCallback(async (skipAuthRedirect: boolean) => {
+    const minha = sessao.current;
+    const eu = await api('/api/users/me', { skipAuthRedirect });
+    if (minha === sessao.current) setUser(eu);
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
     // Sessao via cookie httpOnly: o navegador reenvia o cookie automaticamente;
     // sem sessao valida o /me responde 401 (sem redirect global — o
     // ProtectedRoute cuida da navegacao) e o fluxo cai no login.
-    api('/api/users/me', { skipAuthRedirect: true })
-      .then((data) => {
-        if (!cancelled && !authChangedRef.current) setUser(data.user || data);
-      })
+    buscarEu(true)
       .catch(() => { /* sem sessao */ })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, []);
+      .finally(() => setLoading(false));
+  }, [buscarEu]);
 
-  const atualizar = useCallback(async () => {
-    setUser(await api('/api/users/me'));
-  }, []);
+  const atualizar = useCallback(() => buscarEu(false), [buscarEu]);
 
   // O outro pode aceitar o convite (ou separar) enquanto este app está em segundo plano.
   const logado = Boolean(user);
@@ -61,16 +64,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!logado) return;
     const aoVoltar = () => {
       if (document.visibilityState !== 'visible') return;
-      api('/api/users/me', { skipAuthRedirect: true }).then(setUser).catch(() => { /* a próxima busca da tela trata */ });
+      buscarEu(true).catch(() => { /* a próxima busca da tela trata */ });
     };
     document.addEventListener('visibilitychange', aoVoltar);
     return () => document.removeEventListener('visibilitychange', aoVoltar);
-  }, [logado]);
+  }, [logado, buscarEu]);
 
-  /** Depois do login: carrega o usuário completo e segue para o convite, se veio de um. */
   const entrar = useCallback(async () => {
-    authChangedRef.current = true;
-    await atualizar();
+    sessao.current++;
+    try {
+      await atualizar();
+    } catch {
+      throw new EntrouSemDados('Tu já entrou, mas não deu pra buscar teus dados agora.');
+    }
     navigate(lerConvite() ? '/convite' : '/conversa');
   }, [atualizar, navigate]);
 
@@ -95,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // POST falhar, o cookie continua valido no navegador — manter o estado
     // local e propagar o erro evita um "logout" apenas de fachada.
     await api('/api/auth/logout', { method: 'POST' });
-    authChangedRef.current = true;
+    sessao.current++;
     setUser(null);
     navigate('/login');
   }, [navigate]);
@@ -105,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser, atualizar }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser, atualizar, entrar }}>
       {children}
     </AuthContext.Provider>
   );

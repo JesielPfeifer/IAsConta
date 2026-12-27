@@ -12,7 +12,8 @@ export const BUSCA_EVENT = 'iasconta:busca';
 export const TENTAR_EVENT = 'iasconta:tentar';
 
 export class ErroApi extends Error {
-  constructor(message: string, readonly metodo: string) { super(message); }
+  /** `status` é 0 quando o servidor nem respondeu. */
+  constructor(message: string, readonly metodo: string, readonly status = 0) { super(message); }
 }
 
 function avisar(path: string, ok: boolean) {
@@ -48,13 +49,13 @@ export async function api<T = any>(path: string, options: ApiOptions = {}): Prom
 
   if (res.status === 401 && !skipAuthRedirect && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/register')) {
     if (window.location.pathname !== '/login') window.location.href = '/login';
-    throw new ErroApi('A sessão expirou. Entra de novo.', 'GET');
+    throw new ErroApi('A sessão expirou. Entra de novo.', 'GET', 401);
   }
 
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     const message = body?.error || body?.message || 'Não deu certo agora. Tenta de novo.';
-    throw new ErroApi(message, method);
+    throw new ErroApi(message, method, res.status);
   }
 
   // A conexão pode cair depois do 200: só deu certo quando a resposta chegou inteira.

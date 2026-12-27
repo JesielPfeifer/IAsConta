@@ -21,6 +21,7 @@ before(async () => {
   const express = (await import("express")).default;
   const app = express();
   app.use(express.json());
+  app.use("/api/transactions/bot", (await import("../src/api/routes/transactions.js")).botRouter);
   for (const [caminho, arquivo] of [
     ["/api/auth", "auth"], ["/api/users", "users"], ["/api/casal", "casal"], ["/api/transactions", "transactions"],
     ["/api/bills", "bills"], ["/api/goals", "goals"], ["/api/settings", "settings"], ["/api/setup", "setup"],
@@ -195,4 +196,40 @@ test("aceites cruzados não formam corrente nem derrubam o servidor", opcoes, as
     assert.ok([a, b].every((r) => [200, 404, 409].includes(r.status)), `${a.status} ${b.status}`);
     assert.ok([a, b].filter((r) => r.status === 200).length <= 1, `${a.status} ${b.status}`);
   }
+});
+
+test("separar no mesmo instante não derruba um par novo, e a ligação antiga por e-mail sai junto", opcoes, async () => {
+  const { prisma } = await import("../src/lib/prisma.js");
+  const { caio, marina, codigo } = await casal();
+  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo });
+  const [idCaio, idMarina] = await Promise.all([caio, marina].map(async (p) => (await p.pede("GET", "/api/users/me")).corpo.id));
+  // Como ficava quem usou o convite antigo.
+  await prisma.user.update({ where: { id: idCaio }, data: { partnerId: idMarina } });
+  await prisma.user.update({ where: { id: idMarina }, data: { partnerId: idCaio } });
+
+  const respostas = await Promise.all([caio, marina].map((p) => p.pede("DELETE", "/api/casal")));
+  assert.ok(respostas.some((r) => r.status === 200) && respostas.every((r) => [200, 409].includes(r.status)));
+  for (const p of [caio, marina]) {
+    assert.equal((await p.pede("GET", "/api/users/me")).corpo.partner, null);
+    assert.equal((await p.pede("GET", "/api/users/couple")).status, 400);
+  }
+});
+
+test("o casal do convite aparece em /couple, e o WhatsApp de quem veio pelo convite usa os nomes da casa", opcoes, async () => {
+  const { prisma } = await import("../src/lib/prisma.js");
+  const { caio, marina, codigo } = await casal();
+  await marina.pede("POST", "/api/casal/convite/aceitar", { codigo });
+  assert.equal((await marina.pede("GET", "/api/users/couple")).corpo.partner.name, "Caio Teste");
+  assert.equal((await caio.pede("GET", "/api/users/couple")).corpo.partner.name, "Marina Teste");
+
+  const idMarina = (await marina.pede("GET", "/api/users/me")).corpo.id;
+  const instancia = await prisma.whatsAppUser.create({ data: { userId: idMarina, instanceName: `t-${Date.now()}`, phone: `55${Date.now()}`, isActive: true } });
+  process.env.API_URL = base;
+  const { processMessage } = await import("../src/bot/nlp/parser.js");
+  await processMessage("gastei 40 na farmácia", "whatsapp", { senderId: "a@s", senderName: "Marina" }, idMarina);
+  await processMessage("gastei 41 na farmácia", "whatsapp", { senderId: "b@s", senderName: "~", isFromMe: true }, idMarina);
+  const { corpo } = await caio.pede("GET", "/api/transactions");
+  const lista = Array.isArray(corpo) ? corpo : corpo.transactions;
+  for (const valor of [40, 41]) assert.equal(lista.find((t: any) => t.amount === valor)?.person, "WIFE", String(valor));
+  await prisma.whatsAppUser.delete({ where: { id: instancia.id } });
 });
