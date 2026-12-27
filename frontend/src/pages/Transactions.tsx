@@ -344,7 +344,8 @@ export default function Transactions() {
       : []),
   ];
   const receitasTotal = grouped.receitas.reduce((sum, t) => sum + naSoma(t), 0);
-  const hasFilter = Boolean(month || categoryId || person || type || paymentMethod);
+  const hasFilter = filtrando;
+  const nada = hasFilter ? 'Nada por aqui com esses filtros.' : month ? `Nenhum gasto em ${nomeDoMes(month)}.` : 'Nenhum gasto por aqui ainda.';
 
   const rowsFor = (key: string) => (
     <TxTable
@@ -410,11 +411,14 @@ export default function Transactions() {
         {hasFilter && (
           <button
             type="button"
-            onClick={() => { setMonth(''); setCategoryId(''); setPerson(''); setType(''); setPaymentMethod(''); }}
+            onClick={() => { setSearch(''); setCategoryId(''); setPerson(''); setType(''); setPaymentMethod(''); }}
             className="link px-1 text-sm"
           >
-            Limpar
+            Limpar filtros
           </button>
+        )}
+        {!hasFilter && month && (
+          <button type="button" onClick={() => setMonth('')} className="link px-1 text-sm">Ver todos os meses</button>
         )}
       </div>
 
@@ -429,7 +433,12 @@ export default function Transactions() {
       {loading ? (
         <Loading />
       ) : filtered.length === 0 && groups.length === 0 ? (
-        <Sheet flush><Empty>Nada por aqui com esses filtros.</Empty></Sheet>
+        <Sheet flush>
+          <Empty>
+            {nada}
+            {!hasFilter && <>{' '}<button type="button" onClick={() => { setEditing(null); setShowForm(true); }} className="link">Anotar o primeiro</button></>}
+          </Empty>
+        </Sheet>
       ) : (
         <div className="lado-a-lado lado-maior">
           {groups.length > 0 && (
