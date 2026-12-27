@@ -570,7 +570,7 @@ function TxTable({ rows, selected, onSelect, onToggleCounted, onEdit, onDelete, 
                 <input type="checkbox" aria-label={`Marcar ${t.description}`} checked={selected.has(t.id)} onChange={() => onSelect(t.id)} />
               </td>
               <td className="hidden @min-[540px]:table-cell text-ink-2">{dayjs(t.date).format('DD/MM')}</td>
-              <td>
+              <td className="nome">
                 <span className="font-medium">{t.description}</span>
                 <span className="flex items-center gap-1.5 text-[15px] text-ink-2">
                   <span className="@min-[780px]:hidden"><Quem p={t.person} size={20} /></span>

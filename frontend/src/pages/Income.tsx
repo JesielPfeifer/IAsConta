@@ -186,7 +186,7 @@ export default function Income() {
               <td>
                 <input type="checkbox" aria-label={`Marcar ${b.name}`} checked={isSelected} onChange={() => toggleSelect(b.id)} />
               </td>
-              <td>
+              <td className="nome">
                 <span className={`font-medium ${b.isReceived ? 'text-ink-2' : ''}`}>{b.name}</span>
                 <span className="block text-[15px] text-ink-2">
                   {[b.category?.name, b.isRecurring && 'todo mês'].filter(Boolean).join(', ')}

@@ -198,7 +198,7 @@ export default function PaymentMethodsCard() {
       {loading ? (
         <Loading />
       ) : (
-        <div className="grid gap-y-4">
+        <div className="grid gap-y-4 [&>*]:min-w-0">
           {list('Cartão de crédito', cards, 'Nenhum cartão.')}
           {list('Direto da conta', accounts, 'Nada aqui ainda.')}
         </div>

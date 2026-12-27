@@ -284,7 +284,7 @@ export default function Dashboard() {
               <tbody>
                 {[...monthBills].sort((a, b) => Number(a.isPaid) - Number(b.isPaid) || a.dueDate.localeCompare(b.dueDate)).map((bill) => (
                   <tr key={bill.id}>
-                    <td>
+                    <td className="nome">
                       <span className="font-medium">{bill.name}</span>
                       {bill.categoryName && bill.categoryName !== '-' && (
                         <span className="block text-[15px] text-ink-2">{bill.categoryName}</span>
@@ -331,7 +331,7 @@ export default function Dashboard() {
                 {variableExpenses.slice(0, 10).map((t) => (
                   <tr key={t.id}>
                     <td className="text-ink-2">{dayjs(t.date).format('DD/MM')}</td>
-                    <td>
+                    <td className="nome">
                       <span className="font-medium">{t.description}</span>
                       {t.categoryName && <span className="block text-[15px] text-ink-2">{t.categoryName}</span>}
                     </td>
@@ -380,7 +380,7 @@ export default function Dashboard() {
                   {incomeTx.map((t) => (
                     <tr key={t.id}>
                       <td className="text-ink-2">{dayjs(t.date).format('DD/MM')}</td>
-                      <td>
+                      <td className="nome">
                         <span className="font-medium">{t.description}</span>
                         <span className="block text-[15px] text-ink-2">{pessoas.nome(t.person)}</span>
                       </td>
@@ -425,7 +425,7 @@ export default function Dashboard() {
               <tbody>
                 {endingInst.endingSoon.map((g: any, i: number) => (
                   <tr key={i}>
-                    <td className="font-medium">{g.description}</td>
+                    <td className="nome font-medium">{g.description}</td>
                     <td className="text-ink-2">{g.currentInstallment} de {g.totalInstallments}</td>
                     <td className="text-ink-2">{dayjs(g.endsAt).format('MM/YYYY')}</td>
                     <td className="num">{formatCurrency(g.monthlyAmount)}</td>

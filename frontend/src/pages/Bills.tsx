@@ -347,7 +347,7 @@ const filteredBills = bills.filter((b) => {
               <td>
                 <input type="checkbox" aria-label={`Marcar ${b.name}`} checked={isSelected} onChange={() => toggleSelect(b.id)} />
               </td>
-              <td>
+              <td className="nome">
                 <span className={`font-semibold ${b.isPaid ? 'text-ink-2' : ''}`}>{b.name}</span>
                 <span className="flex items-center gap-1.5 text-[15px] text-ink-2">
                   <span className="@min-[780px]:hidden"><Quem p={b.person} size={20} /></span>
