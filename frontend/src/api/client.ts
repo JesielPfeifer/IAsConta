@@ -8,6 +8,9 @@ export const DATA_CHANGED_EVENT = 'iasconta:data-changed';
 /** Uma busca falhou ou voltou a funcionar. O Aviso usa isso pra não deixar zero na tela passar por verdade. */
 export const BUSCA_EVENT = 'iasconta:busca';
 
+/** A pessoa apertou "Tentar de novo" ou a internet voltou: quem busca dado busca outra vez, sem recriar a tela. */
+export const TENTAR_EVENT = 'iasconta:tentar';
+
 export class ErroApi extends Error {
   constructor(message: string, readonly metodo: string) { super(message); }
 }
@@ -40,7 +43,8 @@ export async function api<T = any>(path: string, options: ApiOptions = {}): Prom
     if (method === 'GET' && !skipAuthRedirect) avisar(path, false);
     throw new ErroApi('Sem conexão com o servidor. Tenta de novo.', method);
   }
-  if (method === 'GET' && !skipAuthRedirect && res.status !== 401) avisar(path, res.status < 500);
+  const avisaBusca = method === 'GET' && !skipAuthRedirect && res.status !== 401;
+  if (avisaBusca && !res.ok) avisar(path, res.status < 500);
 
   if (res.status === 401 && !skipAuthRedirect && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/register')) {
     if (window.location.pathname !== '/login') window.location.href = '/login';
@@ -53,6 +57,16 @@ export async function api<T = any>(path: string, options: ApiOptions = {}): Prom
     throw new ErroApi(message, method);
   }
 
+  // A conexão pode cair depois do 200: só deu certo quando a resposta chegou inteira.
+  let corpo: T;
+  try {
+    corpo = await res.json();
+  } catch {
+    if (avisaBusca) avisar(path, false);
+    throw new ErroApi('A resposta veio pela metade. Tenta de novo.', method);
+  }
+  if (avisaBusca) avisar(path, true);
+
   // Qualquer mutacao bem-sucedida invalida os dados em cache de todas as telas.
   // Conversar com o app nao muda dado nenhum; quando muda, quem avisa e o lib/chat.
   if (path !== '/api/chat' && (method === 'POST' || method === 'PUT' || method === 'DELETE' || method === 'PATCH')) {
@@ -61,5 +75,5 @@ export async function api<T = any>(path: string, options: ApiOptions = {}): Prom
     }
   }
 
-  return res.json();
+  return corpo;
 }
