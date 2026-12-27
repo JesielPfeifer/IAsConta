@@ -450,11 +450,11 @@ export default function Dashboard() {
         )}
       </Sheet>
 
-        {yearAnalysis && (
+        {yearAnalysis && yearAnalysis.avgPerMonth > 0 && (
           <Sheet title={`Como foi ${dayjs().year()} até aqui`} cor="casa" Icon={CalendarRange}>
             <div className="cells grid-cols-2">
-              <Cell cor="gasto" label="Mês mais caro" hint={yearAnalysis.worstMonth[0]}><Figure value={yearAnalysis.worstMonth[1]} /></Cell>
-              <Cell cor="gasto" label="Mês mais barato" hint={yearAnalysis.bestMonth[0]}><Figure value={yearAnalysis.bestMonth[1]} /></Cell>
+              <Cell cor="gasto" label="Mês mais caro" hint={nomeDoMes(yearAnalysis.worstMonth[0], false)}><Figure value={yearAnalysis.worstMonth[1]} /></Cell>
+              <Cell cor="gasto" label="Mês mais barato" hint={nomeDoMes(yearAnalysis.bestMonth[0], false)}><Figure value={yearAnalysis.bestMonth[1]} /></Cell>
               <Cell cor="gasto" label="Onde mais gastaram" hint={yearAnalysis.topCategory[0]}><Figure value={yearAnalysis.topCategory[1]} /></Cell>
               <Cell cor="ajuste" label="Em média, por mês"><Figure value={yearAnalysis.avgPerMonth} /></Cell>
             </div>
