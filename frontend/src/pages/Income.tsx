@@ -206,7 +206,7 @@ export default function Income() {
               {temParcela && <td className="hidden @min-[780px]:table-cell whitespace-nowrap text-ink-2">{b.totalInstallments > 1 ? `${b.currentInstallment} de ${b.totalInstallments}` : ''}</td>}
               <td className="num font-medium">
                 {isEditing ? (
-                  <div className="flex items-center justify-end gap-1">
+                  <div className="flex flex-wrap items-center justify-end gap-1 @min-[540px]:flex-nowrap">
                       <input
                         type="number"
                         step="0.01"
@@ -216,7 +216,7 @@ export default function Income() {
                         onKeyDown={(e) => { if (e.key === 'Enter') handleAmountSave(b.id); if (e.key === 'Escape') setEditingAmount(null); }}
                         autoFocus
                         aria-label="Novo valor"
-                        className="input !w-28 text-right"
+                        className="input !w-24 !px-3 text-right @min-[320px]:!w-28"
                       />
                       <button type="button" onClick={() => handleAmountSave(b.id)} aria-label="Salvar valor" className="icon-btn"><Check className="h-4 w-4" /></button>
                       <button type="button" onClick={() => setEditingAmount(null)} aria-label="Cancelar" className="icon-btn"><X className="h-4 w-4" /></button>

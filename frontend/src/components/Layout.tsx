@@ -72,7 +72,7 @@ function Estrutura() {
           {naConversa ? (
             <main hidden={falhas.semDados} data-cor="conversa" className="flex min-h-0 flex-1 flex-col"><Outlet /></main>
           ) : (
-            <main hidden={falhas.semDados} data-cor={corDaTela(pathname)} className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-4 md:px-6 md:pt-5">
+            <main hidden={falhas.semDados} data-cor={corDaTela(pathname)} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-8 pt-4 md:px-6 md:pt-5">
               <div className="mx-auto max-w-[2200px]"><Outlet /></div>
             </main>
           )}

@@ -160,7 +160,7 @@ export default function SetupWizard() {
         className="mx-auto my-auto flex max-h-full min-h-0 w-full max-w-[680px] flex-col rounded-[30px] bg-paper p-5 shadow-[0_28px_60px_-28px_rgb(138_43_13/.45)] max-sm:flex-1 max-sm:rounded-b-none md:p-7"
         onSubmit={(e) => { e.preventDefault(); if (!saving) next(); }}
       >
-        <div className="min-h-0 space-y-2.5 overflow-y-auto pb-4 max-sm:flex-1" aria-live="polite">
+        <div className="min-h-0 space-y-2.5 overflow-y-auto overflow-x-hidden pb-4 max-sm:flex-1" aria-live="polite">
           {step === 0 && <Dupla size={150} className="mb-4" />}
           {perguntas.slice(0, step + 1).map((q, i) => (
             <div key={i} className="space-y-2.5">
