@@ -307,7 +307,7 @@ export default function Dashboard() {
               </tfoot>
             </table>
           ) : (
-            <Empty>Nenhuma conta vence neste mês.</Empty>
+            <Empty dentro>Nenhuma conta vence neste mês.</Empty>
           )}
         </Sheet>
 
@@ -347,7 +347,7 @@ export default function Dashboard() {
               </tfoot>
             </table>
           ) : (
-            <Empty>Fora as contas, vocês não gastaram nada neste mês.</Empty>
+            <Empty dentro>Fora as contas, vocês não gastaram nada neste mês.</Empty>
           )}
         </Sheet>
 
@@ -362,7 +362,7 @@ export default function Dashboard() {
               }))}
             />
           ) : (
-            <Empty>Ainda não tem gasto neste mês.</Empty>
+            <Empty dentro>Ainda não tem gasto neste mês.</Empty>
           )}
         </Sheet>
 
@@ -396,21 +396,21 @@ export default function Dashboard() {
                 </tfoot>
               </table>
             ) : (
-              <Empty>Ainda não entrou nada neste mês.</Empty>
+              <Empty dentro>Ainda não entrou nada neste mês.</Empty>
             )}
           </Sheet>
 
-          <Sheet title="Como pagaram" cor="casa">
+          <Sheet title="Como pagaram" cor="casa" Icon={CreditCard}>
             {byPaymentData.length > 0 ? (
               <BarList format={formatCurrency} rows={byPaymentData.map((p) => ({ label: p.method, value: p.total }))} />
             ) : (
-              <Empty>Nenhum pagamento neste mês.</Empty>
+              <Empty dentro>Nenhum pagamento neste mês.</Empty>
             )}
           </Sheet>
 
-      <Sheet title="Prestações acabando" cor="conta" flush>
+      <Sheet title="Prestações acabando" cor="conta" Icon={Hourglass} flush>
         {endingInstError ? (
-          <Empty>Não deu pra carregar as prestações. Recarrega a página pra tentar de novo.</Empty>
+          <Empty dentro>Não deu pra carregar as prestações. Recarrega a página pra tentar de novo.</Empty>
         ) : endingInst && (endingInst.endingSoon?.length ?? 0) > 0 ? (
           <>
             <table className="ledger ledger-justa">
@@ -446,12 +446,12 @@ export default function Dashboard() {
             )}
           </>
         ) : (
-          <Empty>Nenhuma prestação acaba nos próximos meses.</Empty>
+          <Empty dentro>Nenhuma prestação acaba nos próximos meses.</Empty>
         )}
       </Sheet>
 
         {yearAnalysis && (
-          <Sheet title={`Como foi ${dayjs().year()} até aqui`} cor="casa">
+          <Sheet title={`Como foi ${dayjs().year()} até aqui`} cor="casa" Icon={CalendarRange}>
             <div className="cells grid-cols-2">
               <Cell cor="gasto" label="Mês mais caro" hint={yearAnalysis.worstMonth[0]}><Figure value={yearAnalysis.worstMonth[1]} /></Cell>
               <Cell cor="gasto" label="Mês mais barato" hint={yearAnalysis.bestMonth[0]}><Figure value={yearAnalysis.bestMonth[1]} /></Cell>

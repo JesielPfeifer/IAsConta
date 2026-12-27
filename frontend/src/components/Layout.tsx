@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ArrowLeftRight, Ellipsis, House, MessageCircle, Plus, ReceiptText, Target, type LucideIcon } from 'lucide-react';
 import { api } from '../api/client';
 import { ChatProvider } from '../lib/chat';
-import Aviso from './Aviso';
+import Aviso, { useFalhas } from './Aviso';
 import Lateral from './Lateral';
 import TransactionForm from './TransactionForm';
 import { MAIS, Mark, corDaTela } from './ui';
@@ -23,6 +23,15 @@ export default function Layout() {
   const { pathname } = useLocation();
   const [anotando, setAnotando] = useState(false);
   const [vez, setVez] = useState(0);
+  const falhas = useFalhas();
+  const tentar = useCallback(() => setVez((v) => v + 1), []);
+  // Internet voltou: busca sozinho o que tinha falhado.
+  const faltando = falhas.faltando;
+  useEffect(() => {
+    if (!faltando) return;
+    window.addEventListener('online', tentar);
+    return () => window.removeEventListener('online', tentar);
+  }, [faltando, tentar]);
   const naConversa = pathname === '/conversa';
   const emMais = pathname === '/mais' || MAIS.some((m) => m.to === pathname);
   const emMaisNoCelular = emMais || pathname === '/mes' || pathname === '/transactions';
@@ -54,11 +63,11 @@ export default function Layout() {
         </nav>
 
         <div className="flex min-w-0 flex-1 flex-col pt-topo">
-          <Aviso onTentar={() => setVez((v) => v + 1)} />
+          <Aviso falhas={falhas} onTentar={tentar} />
           {naConversa ? (
-            <main key={vez} data-cor="conversa" className="flex min-h-0 flex-1 flex-col"><Outlet /></main>
+            <main key={vez} hidden={falhas.semDados} data-cor="conversa" className="flex min-h-0 flex-1 flex-col"><Outlet /></main>
           ) : (
-            <main key={vez} data-cor={corDaTela(pathname)} className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-4 md:px-6 md:pt-5">
+            <main key={vez} hidden={falhas.semDados} data-cor={corDaTela(pathname)} className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-4 md:px-6 md:pt-5">
               <div className="mx-auto max-w-[2200px]"><Outlet /></div>
             </main>
           )}
