@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { api } from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useCombinado } from '../hooks/useCombinado';
+import { useAtualizacao } from '../hooks/useAtualizacao';
 import { PLUGGY_POLL_MS, usePluggyAutoSync } from '../hooks/usePluggyAutoSync';
 import { useSaldo } from '../hooks/useSaldo';
 import { useTransactions, type Transaction } from '../hooks/useTransactions';
@@ -58,8 +59,7 @@ function useResumo(month: string) {
     setResumo(s);
     setMeta((Array.isArray(g) ? (g as Meta[]) : []).find((m) => m.totalAmount > m.savedAmount) || null);
   }, [month]);
-  const autoSync = usePluggyAutoSync();
-  useAutoRefresh(carregar, [month], { pollMs: PLUGGY_POLL_MS, enabled: autoSync });
+  useAutoRefresh(carregar, [month], useAtualizacao());
   return { resumo, meta };
 }
 

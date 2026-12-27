@@ -15,7 +15,7 @@ router.use(authMiddleware);
 
 router.get("/me", async (req: Request, res: Response) => {
   try {
-    const user = req.user!;
+    const user = req.login!;
 
     const fullUser = await prisma.user.findUnique({
       where: { id: user.id },
@@ -26,6 +26,9 @@ router.get("/me", async (req: Request, res: Response) => {
         salary: true,
         partnerId: true,
         createdAt: true,
+        person: true,
+        householdOwner: { select: { name: true } },
+        householdGuest: { select: { name: true } },
       },
     });
 
@@ -48,7 +51,13 @@ router.get("/me", async (req: Request, res: Response) => {
       partner = partnerData ?? null;
     }
 
-    res.json({ ...fullUser, partner });
+    const { householdOwner, householdGuest, ...eu } = fullUser;
+    const outro = householdOwner ?? householdGuest;
+    res.json({
+      ...eu,
+      partner,
+      casal: { papel: householdOwner ? "convidado" : householdGuest ? "dono" : "sozinho", outro: outro?.name ?? null },
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Erro interno" });
@@ -57,7 +66,7 @@ router.get("/me", async (req: Request, res: Response) => {
 
 router.put("/me", async (req: Request, res: Response) => {
   try {
-    const user = req.user!;
+    const user = req.login!;
     const data = updateUserSchema.parse(req.body);
 
     const updated = await prisma.user.update({
@@ -86,7 +95,7 @@ router.put("/me", async (req: Request, res: Response) => {
 
 router.get("/couple", async (req: Request, res: Response) => {
   try {
-    const user = req.user!;
+    const user = req.login!;
 
     if (!user.partnerId) {
       res.status(400).json({ error: "Usuário não possui parceiro vinculado" });
@@ -126,7 +135,7 @@ router.get("/couple", async (req: Request, res: Response) => {
 
     const transactions = await prisma.transaction.findMany({
       where: {
-        userId: user.id,
+        userId: req.user!.id,
         date: { gte: start, lt: end },
       },
     });

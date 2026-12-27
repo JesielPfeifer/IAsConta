@@ -2,7 +2,9 @@ import { KeyRound, MessageCircle } from 'lucide-react';
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { api } from '../api/client';
 import PluggySettingsCard from '../components/PluggySettingsCard';
+import CasalCard from '../components/CasalCard';
 import PaymentMethodsCard from '../components/PaymentMethodsCard';
+import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { Field, Loading, PageHead, Sheet } from '../components/ui';
 
@@ -35,6 +37,8 @@ const EMPTY: UserSettings = {
 };
 
 export default function Setup() {
+  const { user } = useAuth();
+  const convidado = user?.casal?.papel === 'convidado';
 
   // ── Onboarding interativo (primeira visita) ──
   const onboarding = useOnboarding('setup', [
@@ -203,7 +207,9 @@ export default function Setup() {
       <PageHead title="Configuração" />
 
       <div className="mosaico">
-      <PluggySettingsCard />
+      <CasalCard />
+
+      <PluggySettingsCard convidado={convidado} />
 
       <PaymentMethodsCard />
 
@@ -293,17 +299,19 @@ export default function Setup() {
 
       {!settingsLoading && (
         <form onSubmit={handleSave}>
-          <Sheet title="Vocês e as chaves" Icon={KeyRound}>
+          <Sheet title={convidado ? 'Os nomes de vocês' : 'Vocês e as chaves'} Icon={KeyRound}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Text label="Ele" help="O nome que aparece nos balões escuros." value={form.husbandName} onChange={setField('husbandName')} />
               <Text label="Ela" help="O nome que aparece nos balões pêssego." value={form.wifeName} onChange={setField('wifeName')} />
+              {!convidado && (<>
               <Text label="Chave da Groq" help="Entende as mensagens do WhatsApp e do chat." value={form.groqApiKey} onChange={setField('groqApiKey')} type="password" />
               <Text label="Chave do Gemini" value={form.geminiApiKey} onChange={setField('geminiApiKey')} type="password" />
               <Text label="Token do Telegram" value={form.telegramToken} onChange={setField('telegramToken')} type="password" />
               <Text label="Token do Discord" value={form.discordToken} onChange={setField('discordToken')} type="password" />
+              </>)}
             </div>
             <div className="mt-5 flex items-center gap-4">
-              <button type="submit" disabled={saving} className="btn btn-ink iasconta-setup-save">{saving ? 'Salvando' : 'Salvar configuração'}</button>
+              <button type="submit" disabled={saving} className="btn btn-ink iasconta-setup-save">{saving ? 'Salvando' : convidado ? 'Salvar nomes' : 'Salvar configuração'}</button>
               {saveMsg && <p className={saveMsg === SAVED ? 'text-paid' : 'text-due'}>{saveMsg}</p>}
             </div>
           </Sheet>

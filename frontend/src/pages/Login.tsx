@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Brand, Dupla, Field } from '../components/ui';
+import { lerConvite } from '../lib/convite';
 
 export default function Login() {
   const { user, login, register } = useAuth();
-  const [isRegister, setIsRegister] = useState(false);
+  const [params] = useSearchParams();
+  const [convidado] = useState(() => Boolean(lerConvite()));
+  const [isRegister, setIsRegister] = useState(params.has('novo'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -36,7 +39,7 @@ export default function Login() {
   }
 
   // Quem já está com a sessão aberta (o app instalado, por exemplo) vai direto.
-  if (user) return <Navigate to="/conversa" replace />;
+  if (user) return <Navigate to={convidado ? '/convite' : '/conversa'} replace />;
 
   return (
     <div className="px-lados grid min-h-dvh bg-ela pt-topo pb-base lg:bg-paper lg:grid-cols-[1fr_1.27fr]">
@@ -46,7 +49,7 @@ export default function Login() {
         </div>
         <div className="w-full flex-1 rounded-t-[32px] bg-paper px-6 pb-10 pt-7 lg:my-auto lg:max-w-[440px] lg:flex-none lg:rounded-none lg:px-0 lg:py-10">
           <h1 className="text-[clamp(32px,3.6vw,44px)] font-bold leading-tight tracking-tight">{isRegister ? 'Criar conta' : 'Entrar'}</h1>
-          <p className="mt-1 text-ink-2">{isRegister ? 'Leva menos de um minuto.' : 'Bora ver as conta.'}</p>
+          <p className="mt-1 text-ink-2">{convidado ? 'Depois é só aceitar o convite.' : isRegister ? 'Leva menos de um minuto.' : 'Bora ver as conta.'}</p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
             {error && <div className="note note-due" role="alert">{error}</div>}
@@ -74,7 +77,7 @@ export default function Login() {
               />
             </Field>
 
-            {isRegister && (
+            {isRegister && !convidado && (
               <Field label="Salário por mês (opcional)" help="Dá pra pôr depois, na tela Salário.">
                 <input type="number" step="0.01" min="0" value={salary} onChange={(e) => setSalary(e.target.value)} className="input" placeholder="0,00" />
               </Field>

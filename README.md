@@ -22,7 +22,7 @@ Finanças pessoais para casais, com inteligência artificial integrada ao WhatsA
 - **Chat IA** na própria conversa (Groq); anotar gasto não depende de IA
 - **Open Finance via Pluggy** — sincronização de contas bancárias, cartões de crédito, faturas e parcelas com dedupe por `externalId` e webhooks
 - **Importação de planilha** (Nubank CSV, Caixa PDF, xlsx)
-- **Vínculo de casal** — convite por token, despesas compartilhadas e detecção de pessoa por nome
+- **Dois logins, os mesmos dados** — em Configuração, "Chamar a outra pessoa" gera um link que vale 7 dias e uma vez só; quem aceita passa a ver e mexer nas mesmas contas, e separar devolve a cada um os próprios dados
 - **Multi-instância WhatsApp** — cada usuário com sua própria instância Evolution API
 
 ## Stack

@@ -4,6 +4,7 @@ import Layout from './components/Layout';
 import Login from './pages/Login';
 import SetupWizard from './components/SetupWizard';
 import Conversa from './pages/Conversa';
+import Convite from './pages/Convite';
 import Mais from './pages/Mais';
 import { PessoasProvider } from './lib/pessoas';
 import Dashboard from './pages/Dashboard';
@@ -41,6 +42,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/convite" element={<Convite />} />
       <Route
         path="/"
         element={

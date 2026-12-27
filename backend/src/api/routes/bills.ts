@@ -3,6 +3,7 @@ import { z } from "zod";
 import { PrismaClient } from "@prisma/client";
 import { authMiddleware } from "../middleware/auth.js";
 import { botAuthMiddleware } from "../middleware/botAuth.js";
+import { donoDosDados } from "../../lib/casal.js";
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -242,13 +243,13 @@ async function getBotUserId(req: Request): Promise<string> {
     const linked = await prisma.whatsAppUser.findFirst({
       where: { userId: req.body.userId, isActive: true },
     });
-    if (linked) return linked.userId;
+    if (linked) return donoDosDados(linked.userId);
   }
   const wa = await prisma.whatsAppUser.findFirst({
     where: { isActive: true },
     orderBy: { createdAt: "asc" },
   });
-  if (wa) return wa.userId;
+  if (wa) return donoDosDados(wa.userId);
   const first = await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });
   return first?.id || '';
 }

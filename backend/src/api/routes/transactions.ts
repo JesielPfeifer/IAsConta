@@ -5,6 +5,7 @@ import { z } from "zod";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { authMiddleware } from "../middleware/auth.js";
 import { botAuthMiddleware } from "../middleware/botAuth.js";
+import { donoDosDados } from "../../lib/casal.js";
 import multer from "multer";
 
 const router = Router();
@@ -763,7 +764,7 @@ async function getBotUserId(req: Request): Promise<string> {
     const linked = await prisma.whatsAppUser.findFirst({
       where: { userId: req.body.userId, isActive: true },
     });
-    if (linked) return linked.userId;
+    if (linked) return donoDosDados(linked.userId);
   }
   
   // Find first user with linked WhatsApp (deterministic ordering)
@@ -771,7 +772,7 @@ async function getBotUserId(req: Request): Promise<string> {
     where: { isActive: true },
     orderBy: { createdAt: "asc" },
   });
-  if (wa) return wa.userId;
+  if (wa) return donoDosDados(wa.userId);
   
   // Fallback: first user
   const first = await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
+import { lerConvite } from '../lib/convite';
 
 interface User {
   id: string;
@@ -8,6 +9,10 @@ interface User {
   name: string;
   salary: number | null;
   partnerId: string | null;
+  /** Qual das duas pessoas do casal é este login. */
+  person?: 'HUSBAND' | 'WIFE' | 'COUPLE' | null;
+  /** "convidado" usa os dados de quem mandou o convite. */
+  casal?: { papel: 'sozinho' | 'dono' | 'convidado'; outro: string | null };
 }
 
 interface AuthContextType {
@@ -17,6 +22,8 @@ interface AuthContextType {
   register: (email: string, password: string, name: string, salary?: number) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (patch: Partial<User>) => void;
+  /** Busca de novo quem está logado (ex.: depois de aceitar o convite). */
+  atualizar: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -44,25 +51,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, []);
 
+  const atualizar = useCallback(async () => {
+    setUser(await api('/api/users/me'));
+  }, []);
+
+  // O outro pode aceitar o convite (ou separar) enquanto este app está em segundo plano.
+  const logado = Boolean(user);
+  useEffect(() => {
+    if (!logado) return;
+    const aoVoltar = () => {
+      if (document.visibilityState !== 'visible') return;
+      api('/api/users/me', { skipAuthRedirect: true }).then(setUser).catch(() => { /* a próxima busca da tela trata */ });
+    };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => document.removeEventListener('visibilitychange', aoVoltar);
+  }, [logado]);
+
+  /** Depois do login: carrega o usuário completo e segue para o convite, se veio de um. */
+  const entrar = useCallback(async () => {
+    authChangedRef.current = true;
+    await atualizar();
+    navigate(lerConvite() ? '/convite' : '/conversa');
+  }, [atualizar, navigate]);
+
   const login = useCallback(async (email: string, password: string) => {
-    const data = await api('/api/auth/login', {
+    await api('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    authChangedRef.current = true;
-    setUser(data.user);
-    navigate('/conversa');
-  }, [navigate]);
+    await entrar();
+  }, [entrar]);
 
   const register = useCallback(async (email: string, password: string, name: string, salary?: number) => {
-    const data = await api('/api/auth/register', {
+    await api('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ email, password, name, salary }),
     });
-    authChangedRef.current = true;
-    setUser(data.user);
-    navigate('/conversa');
-  }, [navigate]);
+    await entrar();
+  }, [entrar]);
 
   const logout = useCallback(async () => {
     // Encerra a sessao no servidor PRIMEIRO (limpa o cookie httpOnly). Se o
@@ -79,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser, atualizar }}>
       {children}
     </AuthContext.Provider>
   );

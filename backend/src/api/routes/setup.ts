@@ -22,6 +22,11 @@ router.use(authMiddleware);
  */
 router.get("/status", async (req, res) => {
   try {
+    // Quem entrou pelo convite usa os dados de quem já configurou.
+    if (req.login?.householdOwnerId) {
+      res.json({ complete: true, missing: [] });
+      return;
+    }
     const userId = req.user!.id;
 
     const user = await prisma.user.findUnique({

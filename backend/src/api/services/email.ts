@@ -35,20 +35,3 @@ export async function sendPasswordReset(
     console.error("Erro ao enviar email de redefinição:", err);
   }
 }
-
-export async function sendPartnerInvite(
-  userEmail: string,
-  inviterName: string,
-  token: string
-): Promise<void> {
-  try {
-    await resend.emails.send({
-      from: `${FROM_NAME} <${FROM_EMAIL}>`,
-      to: userEmail,
-      subject: `${inviterName} te convidou para o Contas`,
-      html: `<p>Olá,</p><p>${inviterName} te convidou para gerenciar as finanças do casal no <strong>Contas</strong>.</p><p>Use o token abaixo ao se cadastrar:</p><pre>${token}</pre>`,
-    });
-  } catch (err) {
-    console.error("Erro ao enviar convite de parceiro:", err);
-  }
-}

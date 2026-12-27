@@ -11,7 +11,7 @@ const ITENS: { to: string; nome: string; sobre: string; Icon: LucideIcon; soNoCe
   { to: '/salary', nome: 'Salário', sobre: 'o teu e o do teu par, já com desconto', Icon: Wallet },
   { to: '/investments', nome: 'Investimentos', sobre: 'reserva, renda fixa e variável', Icon: TrendingUp },
   { to: '/annual', nome: 'O ano', sobre: 'quanto sobrou em cada mês', Icon: CalendarDays },
-  { to: '/setup', nome: 'Configuração', sobre: 'bancos, cartões e WhatsApp', Icon: Settings },
+  { to: '/setup', nome: 'Configuração', sobre: 'vocês dois, bancos e WhatsApp', Icon: Settings },
   { to: '/help', nome: 'Ajuda', sobre: 'dúvidas e primeiros passos', Icon: CircleHelp },
 ];
 

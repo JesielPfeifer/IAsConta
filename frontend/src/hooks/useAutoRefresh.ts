@@ -50,6 +50,16 @@ export function useAutoRefresh(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
+  // Voltar para o app (trocar de aba, abrir pela tela de início do celular)
+  // também busca de novo: o que está na tela pode ter horas.
+  useEffect(() => {
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible') polled.current();
+    };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => document.removeEventListener('visibilitychange', aoVoltar);
+  }, []);
+
   // Polling em efeito separado: ligar/desligar o auto-sync só inicia/para o
   // timer, sem refazer a busca inicial. (`enabled` começa false e vira true
   // quando o /status carrega — juntar os efeitos repetiria todas as requests

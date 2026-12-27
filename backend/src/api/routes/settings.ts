@@ -43,6 +43,22 @@ function sanitizeSettings(
   return out;
 }
 
+/** Quem entrou pelo convite mexe nos nomes e no grupo; as chaves são de quem criou a conta. */
+const GUEST_KEYS = ["wifeName", "husbandName", "whatsappGroupId"] as const;
+
+const ehConvidado = (req: Request) => Boolean(req.login?.householdOwnerId);
+
+function paraQuemPediu(req: Request, settings: Record<string, unknown>): Record<string, unknown> {
+  const out = sanitizeSettings(settings);
+  if (!ehConvidado(req)) return out;
+  for (const key of SETTINGS_KEYS) {
+    if ((GUEST_KEYS as readonly string[]).includes(key)) continue;
+    out[`${key}Set`] = Boolean(out[key]);
+    out[key] = "";
+  }
+  return out;
+}
+
 router.get("/", async (req: Request, res: Response) => {
   try {
     const settings = await prisma.userSettings.findUnique({
@@ -57,7 +73,7 @@ router.get("/", async (req: Request, res: Response) => {
       }
     }
     
-    res.json(sanitizeSettings(normalized));
+    res.json(paraQuemPediu(req, normalized));
   } catch (err) {
     logger.error("[settings] get error:", err);
     res.status(500).json({ error: "Erro ao buscar configuracoes" });
@@ -69,7 +85,7 @@ router.put("/", async (req: Request, res: Response) => {
     const userId = req.user!.id;
     const data: Record<string, string | null> = {};
 
-    for (const key of WRITE_KEYS) {
+    for (const key of ehConvidado(req) ? GUEST_KEYS : WRITE_KEYS) {
       if (typeof req.body[key] === "string") {
         data[key] = req.body[key] || null;
       }
@@ -82,7 +98,7 @@ router.put("/", async (req: Request, res: Response) => {
     });
 
     // Never echo the secret back to the client
-    res.json(sanitizeSettings(settings as unknown as Record<string, unknown>));
+    res.json(paraQuemPediu(req, settings as unknown as Record<string, unknown>));
   } catch (err) {
     logger.error("[settings] put error:", err);
     res.status(500).json({ error: "Erro ao salvar configuracoes" });
