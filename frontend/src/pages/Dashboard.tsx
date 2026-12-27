@@ -413,7 +413,7 @@ export default function Dashboard() {
           <Empty>Não deu pra carregar as prestações. Recarrega a página pra tentar de novo.</Empty>
         ) : endingInst && (endingInst.endingSoon?.length ?? 0) > 0 ? (
           <>
-            <table className="ledger">
+            <table className="ledger ledger-justa">
               <thead>
                 <tr>
                   <th>Compra</th>

@@ -10,6 +10,11 @@ interface AutoRefreshOptions {
   onPoll?: () => void | Promise<void>;
 }
 
+/** Busca que falha não estoura no console: quem mostra é o Aviso, pelo api client. */
+async function rodar(f: () => void | Promise<void>) {
+  try { await f(); } catch { /* ver Aviso.tsx */ }
+}
+
 /**
  * Executa `callback` no mount e toda vez que qualquer dado mudar em qualquer
  * tela (evento global `iasconta:data-changed` disparado pelo api client após
@@ -40,10 +45,10 @@ export function useAutoRefresh(
   // Busca inicial + recarga em qualquer mudança global de dados.
   useEffect(() => {
     // fetch inicial
-    saved.current();
+    rodar(saved.current);
 
     const handler = () => {
-      saved.current();
+      rodar(saved.current);
     };
     window.addEventListener(DATA_CHANGED_EVENT, handler);
     return () => window.removeEventListener(DATA_CHANGED_EVENT, handler);
@@ -68,7 +73,7 @@ export function useAutoRefresh(
     if (!enabled || !pollMs || pollMs <= 0) return;
     const timer = window.setInterval(() => {
       // Aba em segundo plano não busca — economiza rede e CPU do servidor.
-      if (document.visibilityState === 'visible') polled.current();
+      if (document.visibilityState === 'visible') rodar(polled.current);
     }, pollMs);
     return () => window.clearInterval(timer);
   }, [enabled, pollMs]);

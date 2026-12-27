@@ -119,7 +119,7 @@ export default function Annual() {
 
       {chartData.length > 0 && (
         <Sheet title="Mês a mês" Icon={TableProperties} note={<span className="sm:hidden">em R$</span>} flush>
-          <table className="ledger">
+          <table className="ledger ledger-justa">
             <thead>
               <tr>
                 <th>Mês</th>
