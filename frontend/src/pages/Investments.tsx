@@ -118,7 +118,7 @@ export default function Investments() {
           </Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="ledger">
+            <table className="ledger ledger-justa">
               <thead>
                 <tr>
                   <th>Mês</th>
