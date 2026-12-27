@@ -1,6 +1,6 @@
 import { Router, Request, Response } from "express";
 import crypto from "crypto";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import { authMiddleware } from "../middleware/auth.js";
 import {
   createPluggyClient,
@@ -17,7 +17,6 @@ import {
 } from "../services/pluggy-sync.js";
 
 const router = Router();
-const prisma = new PrismaClient();
 
 const WEBHOOK_EVENTS = [
   "item/updated",

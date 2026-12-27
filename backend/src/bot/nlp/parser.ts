@@ -1,7 +1,7 @@
 import { parseWithRegex, extractPaymentMethod, extractInstallments as extractTxInstallments, type ParsedTransaction } from './regex.js';
 import { parseWithGroq, chatWithGroq } from './groq.js';
 import { callApi } from '../client.js';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma.js';
 import { handleFinancialCommand } from './commands.js';
 import { setPendingState, getPendingState, clearPendingState } from './conversation.js';
 import { brl } from '../../lib/money.js';
@@ -298,7 +298,6 @@ export async function processMessage(
     return { success: true, message: '' };
   }
 
-  const prisma = new PrismaClient();
   let botUserId = userId || '';
   if (!botUserId) {
     // No user linked — transactions will be skipped

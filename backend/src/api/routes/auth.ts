@@ -2,14 +2,13 @@ import { Router, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 import { authMiddleware, setSessionCookie, clearSessionCookie } from "../middleware/auth.js";
 import { sendPasswordReset, sendPartnerInvite } from "../services/email.js";
 
 import { checkAccountLock, recordFailedAttempt, resetFailedAttempts } from "../middleware/security.js";
 
 const router = Router();
-const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET as string;
 if (!JWT_SECRET) {
   console.error("[FATAL] JWT_SECRET env var is required");

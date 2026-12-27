@@ -1,6 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 
-const prisma = new PrismaClient();
 
 let cachedUserId: string | null = null;
 let cachedSettings: Record<string, string | null> = {};

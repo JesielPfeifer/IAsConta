@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
 
-const prisma = new PrismaClient();
 
 declare global {
   namespace Express {
