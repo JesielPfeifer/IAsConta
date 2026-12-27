@@ -369,7 +369,7 @@ export default function PluggySettingsCard({ convidado = false }: { convidado?: 
               type="password"
               value={clientSecret}
               onChange={(e) => setClientSecret(e.target.value)}
-              placeholder={userConfigured ? 'Já salvo. Deixa vazio pra manter' : ''}
+              placeholder={userConfigured ? 'Já salvo' : ''}
               className="input"
             />
           </div>
