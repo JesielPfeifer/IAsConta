@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { ErroApi } from '../api/client';
 import { useChat } from '../lib/chat';
 import { usePessoas } from '../lib/pessoas';
 import { useRecados } from '../lib/recados';
@@ -51,6 +52,7 @@ export function Compor({ recados = false }: { recados?: boolean }) {
   const [proApp, setProApp] = useState(false);
   const [mandando, setMandando] = useState(false);
   const [aviso, setAviso] = useState('');
+  const [falhou, setFalhou] = useState(false);
   const idAviso = useId();
   const paraOutro = recados && juntos && !proApp;
   const ocupado = pensando || mandando;
@@ -66,6 +68,7 @@ export function Compor({ recados = false }: { recados?: boolean }) {
       return;
     }
     setMandando(true);
+    setFalhou(false);
     try {
       const r = await mandar(mensagem);
       // Se a pessoa já começou outra mensagem enquanto esta ia, a nova fica.
@@ -73,7 +76,11 @@ export function Compor({ recados = false }: { recados?: boolean }) {
       if (r.reply) setAviso(r.reply);
     } catch (err) {
       // O texto fica no campo: ninguém perde o que escreveu.
-      setAviso((err as Error).message);
+      setFalhou(true);
+      const { message, status } = err as ErroApi;
+      // Sem resposta inteira, o servidor pode ter salvado: dizer que não foi faria mandar duas vezes.
+      if (status === 0 || status >= 502) setAviso('Não deu pra confirmar se o recado foi. Vê se ele aparece aqui em cima antes de mandar de novo.');
+      else setAviso(`O recado não foi. ${status === 500 ? 'O servidor falhou, tenta de novo daqui a pouco.' : message}`);
     } finally {
       setMandando(false);
     }
@@ -87,8 +94,10 @@ export function Compor({ recados = false }: { recados?: boolean }) {
             <button type="button" aria-pressed={!proApp} onClick={() => setProApp(false)} className={proApp ? '' : 'on'}>Pra {nomeOutro}</button>
             <button type="button" aria-pressed={proApp} onClick={() => setProApp(true)} className={proApp ? 'on' : ''}>Pro app</button>
           </div>
-          {aviso && <p id={idAviso} role="status" className="min-w-0 text-[15px] text-ink-2">{aviso}</p>}
         </div>
+      )}
+      {recados && juntos && aviso && (
+        <p id={idAviso} role={falhou ? 'alert' : 'status'} className={`note mb-2 !py-2.5 text-[15px] ${falhou ? 'note-due' : 'note-mark'}`}>{aviso}</p>
       )}
       <div className="compor">
         <input
