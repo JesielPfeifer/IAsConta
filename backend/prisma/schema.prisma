@@ -334,7 +334,7 @@ model PaymentMethod {
 
 model FixedIncome {
   id        String   @id @default(uuid())
-  name      String // ex: "Salário Jesiel", "Aluguel recebido"
+  name      String // ex: "Salário Marina", "Aluguel recebido"
   amount    Float
   person    Person?  // dono da renda (HUSBAND/WIFE/COUPLE)
   active    Boolean  @default(true)

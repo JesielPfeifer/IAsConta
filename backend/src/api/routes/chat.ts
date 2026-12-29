@@ -6,6 +6,7 @@ import { getSetting } from "../services/settings.js";
 import { logger } from "../../lib/logger.js";
 import { brl } from "../../lib/money.js";
 import { contaRepetida, lerLancamento, separarOutroGasto } from "../../lib/lancamento.js";
+import { citaNome } from "../../lib/casal.js";
 import { findOrCreateCategory } from "./transactions.js";
 
 const router = Router();
@@ -121,7 +122,8 @@ function answerDirectly(message: string, ctx: string): string | null {
   const saldo = ctx.match(/Saldo: (-?R\$ [\d.,]+)/);
   const receitas = ctx.match(/Receitas totais: (-?R\$ [\d.,]+)/);
   const despesas = ctx.match(/Despesas totais: (-?R\$ [\d.,]+)/);
-  const allGastos = [...ctx.matchAll(/Gastos (.+?): (-?R\$ [\d.,]+)/g)];
+  // Só o mês atual: o contexto traz o próximo logo depois.
+  const allGastos = [...ctx.split("DADOS OFICIAIS DO PROXIMO MES")[0].matchAll(/Gastos (.+?): (-?R\$ [\d.,]+)/g)];
 
   if (/salario.*(casal|total|soma|juntos|familia)/i.test(msg)) {
     return totalSalary ? `O salário total do casal é de ${totalSalary[1]}.` : null;
@@ -132,15 +134,16 @@ function answerDirectly(message: string, ctx: string): string | null {
     const val1 = secondSalary[0][2];
     const name2 = secondSalary[1][1];
     const val2 = secondSalary[1][2];
-    if (/marido|esposo|homem/.test(msg)) {
-      const idx = name1.toLowerCase().includes("marido") || name1.toLowerCase().includes("jesi") ? 0 : 1;
-      return `O salário do ${secondSalary[idx][1]} é de ${secondSalary[idx][2]}.`;
+    // O contexto sempre traz primeiro ele e depois ela.
+    const dele = /marido|esposo|homem/.test(msg) || citaNome(msg, name1);
+    const dela = /esposa|mulher/.test(msg) || citaNome(msg, name2);
+    if (dele && !dela) {
+      return `O salário do ${name1} é de ${val1}.`;
     }
-    if (/esposa|mulher|duda/.test(msg)) {
-      const idx = name1.toLowerCase().includes("marido") || name1.toLowerCase().includes("jesi") ? 1 : 0;
-      return `O salário da ${secondSalary[idx][1]} é de ${secondSalary[idx][2]}.`;
+    if (dela && !dele) {
+      return `O salário da ${name2} é de ${val2}.`;
     }
-    return `${secondSalary[0][1]}: ${secondSalary[0][2]}, ${secondSalary[1][1]}: ${secondSalary[1][2]}. Total: ${totalSalary?.[1] || 'R$ 0,00'}.`;
+    return `${name1}: ${val1}, ${name2}: ${val2}. Total: ${totalSalary?.[1] || 'R$ 0,00'}.`;
   }
 
   if (/saldo/.test(msg)) {
@@ -152,16 +155,17 @@ function answerDirectly(message: string, ctx: string): string | null {
   if (/despesa|gasto|custo/.test(msg) && !/marido|esposa|gastos/.test(msg)) {
     return despesas ? `Saiu ${despesas[1]} neste mês.` : null;
   }
-  if (/gasto.*marido|marido.*gasto|esposo|jesi/.test(msg)) {
-    const found = allGastos.find(g => g[1].toLowerCase().includes("marido") || g[1].toLowerCase().includes("jesi"));
-    return found ? `Os gastos do ${found[1]} neste mês somam ${found[2]}.` : null;
+  const [gastosDele, gastosDela] = allGastos;
+  // "Quanto a Marina ganha?" não é pergunta de gasto.
+  if (!/gast|despesa|custo/.test(msg)) return null;
+  const respostas = [];
+  if (gastosDele && (/marido|esposo/.test(msg) || citaNome(msg, gastosDele[1]))) {
+    respostas.push(`Os gastos do ${gastosDele[1]} neste mês somam ${gastosDele[2]}.`);
   }
-  if (/gasto.*esposa|esposa.*gasto|mulher|duda/.test(msg)) {
-    const found = allGastos.find(g => g[1].toLowerCase().includes("esposa") || g[1].toLowerCase().includes("duda"));
-    return found ? `Os gastos da ${found[1]} neste mês somam ${found[2]}.` : null;
+  if (gastosDela && (/esposa|mulher/.test(msg) || citaNome(msg, gastosDela[1]))) {
+    respostas.push(`Os gastos da ${gastosDela[1]} neste mês somam ${gastosDela[2]}.`);
   }
-
-  return null;
+  return respostas.join(" ") || null;
 }
 
 const TAMANHO_MAXIMO = 2000;

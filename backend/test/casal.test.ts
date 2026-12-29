@@ -285,3 +285,28 @@ test("gasto que não deu pra anotar vai como recado, e quem escreveu fica sabend
   assert.equal((await caio.pede("GET", "/api/recados")).corpo.at(-1).texto, "gastei -50 no mercado");
   assert.equal((await marina.pede("POST", "/api/recados", { texto: "Bom dia" })).corpo.reply, undefined);
 });
+
+test("pergunta pelo nome responde com o gasto da pessoa certa, com os nomes que cada casa usa", opcoes, async () => {
+  const { caio, marina, codigo } = await casal();
+  assert.equal((await marina.pede("POST", "/api/casal/convite/aceitar", { codigo })).status, 200);
+  await caio.pede("PUT", "/api/settings", { husbandName: "Caio", wifeName: "Marina" });
+  await caio.pede("POST", "/api/chat", { message: "gastei 100 no mercado" });
+  await marina.pede("POST", "/api/chat", { message: "gastei 40 na farmácia" });
+
+  const resposta = async (message: string) => String((await caio.pede("POST", "/api/chat", { message })).corpo.reply);
+  assert.match(await resposta("gastos da marina"), /Marina.*R\$ 40,00/);
+  assert.match(await resposta("gastos do caio"), /Caio.*R\$ 100,00/);
+  assert.match(await resposta("gastos da marina e do caio"), /Caio.*100,00.*Marina.*40,00/);
+  assert.doesNotMatch(await resposta("quanto a marina ganha?"), /Marina|40,00/);
+  assert.match(await resposta("salario do caio e da marina"), /Caio: .*Marina: .*Total/);
+});
+
+test("nome é palavra inteira, com ou sem acento", async () => {
+  const { citaNome } = await import("../src/lib/casal.js");
+  assert.equal(citaNome("quanto a flavia ganha", "Flávia Souza"), true);
+  assert.equal(citaNome("PIX ENVIADO FLÁVIA SOUZA", "Flavia"), true);
+  assert.equal(citaNome("comprei uma mariana no viveiro", "Maria"), false);
+  assert.equal(citaNome("gastos da Lu", "Lu"), true);
+  assert.equal(citaNome("gastos do mês", ""), false);
+  assert.equal(citaNome("gastos do mês", null), false);
+});

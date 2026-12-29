@@ -15,13 +15,17 @@ interface Nomes {
   eu: 'HUSBAND' | 'WIFE';
   /** false enquanto não se sabe quem está usando: nada pode ser passado de um pro outro. */
   certo: boolean;
+  /** Primeiros nomes dos dois, do cadastro e da Configuração, pra achar em descrição de Pix. */
+  todos: string[];
 }
 
 const primeiro = (s?: string | null) => (s || '').trim().split(/\s+/)[0] || '';
 const igual = (a: string, b: string) =>
   a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
 
-function resolver(settings: { husbandName?: string; wifeName?: string } | null, userName?: string, person?: string | null): Nomes {
+const palavras = (s: string): string[] => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) || [];
+
+function resolver(settings: { husbandName?: string; wifeName?: string } | null, userName?: string, person?: string | null, outro?: string | null): Nomes {
   const eu = primeiro(userName);
   const h = primeiro(settings?.husbandName);
   const w = primeiro(settings?.wifeName);
@@ -32,10 +36,11 @@ function resolver(settings: { husbandName?: string; wifeName?: string } | null, 
     WIFE: w || (souEla ? eu : 'Teu par'),
     eu: souEla ? 'WIFE' : 'HUSBAND',
     certo: settings !== null,
+    todos: [settings?.husbandName, settings?.wifeName, userName, outro].flatMap((n) => palavras(primeiro(n)).slice(0, 1)).filter((n) => n.length > 1),
   };
 }
 
-const Contexto = createContext<Nomes>({ HUSBAND: 'Tu', WIFE: 'Teu par', eu: 'HUSBAND', certo: false });
+const Contexto = createContext<Nomes>({ HUSBAND: 'Tu', WIFE: 'Teu par', eu: 'HUSBAND', certo: false, todos: [] });
 
 export function PessoasProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -76,8 +81,11 @@ export function PessoasProvider({ children }: { children: ReactNode }) {
   }, []);
 
   if (!pronto) return null;
-  return <Contexto.Provider value={resolver(settings, user?.name, user?.person)}>{children}</Contexto.Provider>;
+  return <Contexto.Provider value={resolver(settings, user?.name, user?.person, user?.casal?.outro)}>{children}</Contexto.Provider>;
 }
+
+/** true quando o texto traz o nome de um dos dois, como em "Pix enviado MARINA SOUZA". */
+export const citaCasal = (texto: string, nomes: string[]) => palavras(texto).some((p) => nomes.includes(p));
 
 export function usePessoas() {
   const nomes = useContext(Contexto);
@@ -85,6 +93,7 @@ export function usePessoas() {
   return {
     eu: nomes.eu,
     certo: nomes.certo,
+    nomes: nomes.todos,
     outro,
     nomeOutro: nomes[outro],
     /** Nome da pessoa; "Casa" quando é dos dois. */

@@ -75,7 +75,7 @@ export function filterInternalTransfers<T extends { id: string; type: string; am
     // Otherwise: a single exact-value counterpart within 3 days between two
     // DIFFERENT own accounts, both transfer-like — almost certainly own money
     // moved between accounts (e.g. "DEB PIX CHAVE" out vs "Transferência
-    // Recebida|JESIEL" in). Without this, internal transfers inflate totals.
+    // Recebida|MARINA" in). Without this, internal transfers inflate totals.
     return matches.length === 1;
   };
   return transactions.filter((tx) => !isInternalTransfer(tx));

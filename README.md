@@ -1,193 +1,207 @@
 # IAsConta
 
-<h1 align="center">IAsConta</h1>
+<p align="center"><img src="frontend/public/icones/icone-512.png" width="96" alt=""></p>
 <p align="center"><em>"E as conta?" "A IA resolve."</em></p>
 
-Finanças pessoais para casais, com inteligência artificial integrada ao WhatsApp e Open Finance.
+As contas da casa em forma de conversa, pra casal. Cada gasto vira um balão, a conta que vai vencer aparece na semana, e os dois mexem nos mesmos dados, cada um com o seu login. Também anota pelo WhatsApp e puxa os lançamentos do banco.
 
-> O IAsConta nasceu como um experimento de **engenharia agêntica**: uma aplicação completa — do planejamento ao deploy — construída ponta a ponta por agentes de IA orquestrados pelo [Hermes Agent](https://hermes-agent.nousresearch.com), com revisão de código automatizada (CodeRabbit) e deploy contínuo num homelab exposto via Cloudflare Tunnel.
+![Tela inicial: a conversa, as contas da semana, o saldo e o calendário do mês](docs/conversa.png)
 
-## Funcionalidades
+Os nomes e os valores das imagens são inventados.
 
-- **Conversa** — tela inicial: cada gasto vira um balão com quem gastou, a conta atrasada aparece com o botão de pagar, e dá pra escrever "gastei 50 no mercado" que ele anota
-- **Instalável no celular** — "Adicionar à Tela de Início" no iPhone e no Android, sem loja (manifesto + ícones; sem service worker)
-- **Mês** — saldo, receitas, despesas, comparação mensal e divisão por pessoa (marido/esposa/casal)
-- **Transações** — categorias, métodos de pagamento configuráveis, parcelamento com propagação de edição/exclusão entre parcelas do mesmo grupo
-- **Contas fixas (bills)** — recorrentes, com vencimento e controle de pagamento
-- **Metas** — acompanhamento mensal com barra de progresso (ex.: reserva de emergência, viagem)
-- **Investimentos** — reserva, renda fixa e renda variável por mês
-- **Rendas fixas** — registro de salários e rendas recorrentes por pessoa
-- **Saúde financeira** — indicador do mês atual + previsão do próximo + parcelas que terminam em até 3 meses
-- **Bot WhatsApp** (Evolution API + Baileys) — NLP em 3 camadas: comandos explícitos → regex local (150+ mapeamentos) → Groq (Llama 3.3 70B), com estado de conversa para perguntas rápidas (conta fixa? parcelado?)
-- **Chat IA** na própria conversa (Groq); anotar gasto não depende de IA
-- **Open Finance via Pluggy** — sincronização de contas bancárias, cartões de crédito, faturas e parcelas com dedupe por `externalId` e webhooks
-- **Importação de planilha** (Nubank CSV, Caixa PDF, xlsx)
-- **Dois logins, os mesmos dados** — em Configuração, "Chamar a outra pessoa" gera um link que vale 7 dias e uma vez só; quem aceita passa a ver e mexer nas mesmas contas, e separar devolve a cada um os próprios dados
-- **Multi-instância WhatsApp** — cada usuário com sua própria instância Evolution API
+## O que ele faz
 
-## Stack
+- **Conversa**: escrever "gastei 50 no mercado" já anota. A tela mostra quem gastou, as contas da semana, a que atrasou com o botão de pagar, o saldo do banco e o calendário do mês.
+- **Dois logins, os mesmos dados**: em Configuração, "Chamar a outra pessoa" gera um link que vale 7 dias e serve uma vez. Quem aceita passa a ver e mexer nas mesmas contas. Separar devolve a cada um o que é seu.
+- **Recados**: no meio da conversa dá pra escrever pra outra pessoa. Se o texto for um gasto, ele vira lançamento.
+- **Mês**: quanto entrou, quanto saiu, quanto sobra, pra onde foi, quem gastou e quais prestações estão acabando.
+- **Contas e gastos**: contas fixas com vencimento, parcelas ligadas entre si, categorias e formas de pagamento.
+- **Metas, investimentos, rendas e visão do ano.**
+- **WhatsApp** (Evolution API): anota gasto e responde perguntas num grupo ou numa conversa.
+- **Banco** (Pluggy, Open Finance): contas, cartões, faturas e parcelas, sem lançar duas vezes.
+- **Importação** de CSV do Nubank, PDF da Caixa e planilha.
+- **No celular**: instala pela tela de início, sem loja.
 
-| Camada | Tecnologia |
-|---|---|
-| Frontend | React 19, Vite 6, TailwindCSS 4, Recharts |
-| Backend | Node.js 22, Express 4, TypeScript, Prisma 6 |
-| Banco de dados | PostgreSQL 16 |
-| Cache | Redis 7 |
-| IA | Groq (Llama 3.3 70B) — NLP do bot + chat |
-| WhatsApp | Evolution API + Baileys |
-| Open Finance | Pluggy (conta, cartão, transações, webhooks) |
-| Infra | Docker Compose, Nginx, Cloudflare Tunnel + Traefik |
+![O mês: saldo, entradas, gastos, calendário das contas e categorias](docs/mes.png)
 
-## Arquitetura
+![No celular: conversa, contas e metas](docs/celular.png)
 
-```
-WhatsApp ──▶ Evolution API ──▶ API (Node/Express) ──▶ PostgreSQL + Redis
-                                      ▲
-Open Finance (Pluggy) ── webhook ────┤
-                                      │
-Painel web (React/Vite) ── nginx ─────┘
-        │
-        └── exposto via Cloudflare Tunnel → https://iasconta.jesielpfeifer.com
-```
+### Instalar no celular
 
-## Início rápido
+Abra o endereço do app no telefone:
+
+- **iPhone (Safari)**: Compartilhar, depois **Adicionar à Tela de Início**.
+- **Android (Chrome)**: menu de três pontos, depois **Instalar app** ou **Adicionar à tela inicial**.
+
+Precisa de internet pra funcionar, e o endereço precisa ter HTTPS.
+
+## Rodar
+
+Precisa de Docker com Compose.
 
 ```bash
-# Subir tudo (PostgreSQL, Redis, API, Web, Evolution API)
-docker compose up -d --build
+git clone https://github.com/JesielPfeifer/IAsConta.git
+cd IAsConta
 
-# Acessar
-# Web:        http://localhost:3002
-# API:        http://localhost:3001
-# Evolution:  http://localhost:8082/manager
+cp .env.example .env                   # senhas, chaves e domínio
+cp backend/.env.example backend/.env   # opções do app
+docker network create easypanel        # rede usada pelo compose, só na primeira vez
 ```
 
-> Os serviços escutam apenas em `127.0.0.1` no host; o acesso externo é feito pelo Cloudflare Tunnel (ver [Deploy](#deploy)).
+Preencha o `.env` (cada campo está explicado na [tabela](#variáveis)).
 
-## Variáveis de ambiente
+**Só na primeira vez, com o banco vazio**, crie as tabelas:
 
-Copie `backend/.env.example` para `backend/.env` e preencha. Secrets de integração (`JWT_SECRET`, `BOT_API_KEY`, `EVOLUTION_WEBHOOK_SECRET`, `PLUGGY_WEBHOOK_SECRET`, `CORS_ORIGINS`) são resolvidos via `${VAR}` no `docker-compose.yml` a partir do `.env` na raiz do projeto.
+```bash
+docker compose build api
+docker compose run --rm --entrypoint sh api -c '
+  npx prisma db push --skip-generate &&
+  for m in prisma/migrations/2*; do
+    npx prisma migrate resolve --applied "$(basename "$m")" || exit 1
+  done'
+```
 
-| Variável | Obrigatória | Descrição |
-|---|---|---|
-| `DATABASE_URL` | sim | Conexão PostgreSQL |
-| `JWT_SECRET` | sim | Secret dos tokens JWT (`openssl rand -hex 32`) |
-| `BOT_API_KEY` | sim | Chave interna de comunicação do bot |
-| `EVOLUTION_WEBHOOK_SECRET` | sim | Valida webhooks da Evolution API (bot WhatsApp) |
-| `PLUGGY_WEBHOOK_SECRET` | sim | Valida webhooks do Pluggy (Open Finance) |
-| `GROQ_API_KEY` | não* | Chave Groq — NLP avançado e chat (*fallback: regex apenas) |
-| `EVOLUTION_API_URL` / `EVOLUTION_API_KEY` | sim | Endpoint e chave da Evolution API |
-| `CORS_ORIGINS` | não | Origens permitidas (separadas por vírgula) |
-| `PLUGGY_CLIENT_ID` / `PLUGGY_CLIENT_SECRET` | não | Credenciais Pluggy globais — cada usuário pode usar as próprias via `/setup` |
+Isso cria o banco direto do schema e marca as migrações como aplicadas. Elas não montam um banco do zero, porque a tabela dos números de WhatsApp nunca foi criada por uma delas. Não rode esse passo num banco que já tem dados.
 
-Nomes de pessoas do casal (detecção no bot) são configurados **por usuário** no painel (`/setup`), não via env.
+Depois, suba tudo:
 
-## Bot WhatsApp
+```bash
+docker compose up -d --build
+```
 
-Conecte pelo QR code em `/setup` (cada usuário ganha uma instância própria) e use o grupo ou número vinculado.
-
-| Comando | Ação |
+| Serviço | Endereço no computador |
 |---|---|
-| `saldo` / `resumo` | Resumo do mês: receitas, despesas, saldo, por pessoa, top categorias |
-| `gastos [categoria]` | Detalhamento por categoria (com %) ou filtro |
-| `contas a vencer` | Contas em aberto com vencimento e total |
-| `saude` | Indicador de saúde financeira do mês + previsão |
-| `onde economizar` | Dica gerada por IA (Groq) a partir dos dados reais |
-| `mes que mais gastei` | Melhor/pior mês, categoria top e média |
-| `investimentos` | Portfólio: reserva, renda fixa, renda variável |
-| `meta [nome]` | Progresso de meta com barra |
-| `ajuda` | Lista de comandos |
+| App | http://localhost:3002 |
+| API | http://localhost:3001 |
+| Evolution API | http://localhost:8082/manager |
 
-Mensagens fora da lista passam por parser regex local (categorias, valores, pessoas, parcelas) e, se não reconhecidas, pela Groq.
+As portas só escutam em `127.0.0.1`. Pra abrir pra fora, ponha um proxy com HTTPS na frente do serviço `web`. O compose já traz as etiquetas do Traefik, que usam o `APP_DOMAIN`. O `easypanel-compose.yml` é a versão pro Easypanel, com as mesmas variáveis preenchidas na tela dele.
 
-## Open Finance (Pluggy)
+### Variáveis
 
-- **Sync**: contas bancárias → transações (débito/crédito); cartões → faturas + parcelas (com `installmentGroupId` e `totalAmount`); dedupe por `@@unique([userId, externalId])`
-- **Anti-dupla-contagem**: transações de fatura não entram duas vezes em resumos; faturas contam 1x
-- **Webhooks**: `item/updated`, `transactions/created|updated|deleted` → sync automático (secret obrigatória)
-- **Credenciais**: por usuário (Settings) ou globais (env); widget Pluggy Connect v2 no painel
-- Sandbox de teste: connector Pluggy Bank (`user-ok` / `password-ok`) — apenas para validar o fluxo
+No `.env` da raiz, lido pelo Docker Compose:
+
+| Variável | Pra que serve |
+|---|---|
+| `APP_DOMAIN` | Domínio do app na regra do Traefik. Sem domínio, `localhost` |
+| `CORS_ORIGINS` | Endereços que podem chamar a API pelo navegador, separados por vírgula |
+| `POSTGRES_PASSWORD` | Senha do banco. Só letras e números, porque entra numa URL |
+| `EVOLUTION_API_KEY` | Chave da Evolution API |
+| `JWT_SECRET` | Assina o login |
+| `BOT_API_KEY` | Conversa interna entre o bot e a API |
+| `EVOLUTION_WEBHOOK_SECRET` | Confere os avisos que chegam do WhatsApp |
+| `PLUGGY_WEBHOOK_SECRET` | Confere os avisos que chegam da Pluggy |
+
+Gere cada segredo com `openssl rand -hex 32`, um diferente pra cada variável. Sem os segredos de webhook a API não sobe.
+
+`POSTGRES_PASSWORD` só define a senha quando o banco é criado. Num banco que já existe, ponha a senha que ele já usa.
+
+No `backend/.env`, estas são opcionais:
+
+| Variável | Pra que serve |
+|---|---|
+| `GROQ_API_KEY`, `GROQ_MODEL` | Perguntas à IA e frases que as regras locais não entendem. Anotar gasto funciona sem ela |
+| `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` | Credenciais da Pluggy pro servidor inteiro |
+| `WHATSAPP_GROUP_ID` | Limita o bot a um grupo |
+
+A chave da Groq, as credenciais da Pluggy, o grupo do WhatsApp e os nomes do casal também podem ser postos por usuário, em Configuração. Preencha os nomes como eles aparecem nos Pix entre vocês, porque é assim que o app reconhece uma transferência de um pro outro.
+
+### Atualizar
+
+Uma instalação antiga pode não ter `APP_DOMAIN`, `POSTGRES_PASSWORD` e `EVOLUTION_API_KEY` no `.env` da raiz. Ponha as três antes, com os valores que ela já usa. Pra ver a senha do banco e a chave da Evolution em uso:
+
+```bash
+docker compose exec postgres printenv POSTGRES_PASSWORD
+docker exec contas-evolution-api printenv AUTHENTICATION_API_KEY
+```
+
+Depois:
+
+```bash
+docker compose exec -T postgres pg_dump -U postgres contas > ../iasconta-backup.sql
+git pull
+docker compose up -d --build api web
+docker exec iasconta-web nginx -s reload
+```
+
+As migrações novas rodam sozinhas quando a API sobe. Os dados ficam nos volumes do Docker, e o `.env` não é versionado. Guarde o backup fora da pasta do projeto: ele tem todos os lançamentos.
+
+## WhatsApp
+
+Em Configuração, leia o QR code com o telefone que vai ser o bot e escolha o grupo autorizado. Sem grupo escolhido, qualquer pessoa que escrever pra esse número pode receber as respostas do bot.
+
+| Mensagem | Resposta |
+|---|---|
+| `gastei 50 no mercado` | Anota o gasto |
+| `saldo` | Resumo do mês |
+| `gastos` ou `gastos mercado` | Gastos por categoria |
+| `contas a vencer` | O que falta pagar |
+| `saude` | Como o mês está indo |
+| `onde economizar` | Sugestão da IA com os dados do mês |
+| `investimentos` | Total investido |
+| `meta viagem` | Quanto falta pra meta |
+| `ajuda` | Lista completa |
+
+A mensagem passa primeiro pelos comandos, depois por regras locais e só então pela Groq.
+
+## Banco (Pluggy)
+
+Ponha as credenciais em Configuração e conecte a conta pela janela da Pluggy. Pra testar sem banco de verdade, use o conector Pluggy Bank, com `user-ok` e `password-ok`. A fatura do cartão conta uma vez só no mês, mesmo com as compras dela listadas.
 
 ## Segurança
 
-- **Rate limit**: 20 req/min por IP em `/api/auth/*`
-- **Lockout**: 5 tentativas de login falhas → bloqueio de 15 min (HTTP 423)
-- **Webhooks**: secrets dedicados e obrigatórios (`EVOLUTION_WEBHOOK_SECRET`, `PLUGGY_WEBHOOK_SECRET`) — o servidor não inicia sem eles; validação com `timingSafeEqual`
-- **CORS**: restrito às origens configuradas em `CORS_ORIGINS`
-- **Rotas internas do bot**: protegidas por `BOT_API_KEY`
+- Login em cookie que o JavaScript da página não lê, com bloqueio de 15 minutos depois de 5 senhas erradas.
+- Limite de tentativas por IP nas rotas de login.
+- Avisos do WhatsApp e da Pluggy só entram com o segredo certo.
+- Quem entrou pelo convite não vê nem troca as chaves de quem convidou.
+- Não ponha senha, chave nem dado de gente de verdade em código, exemplo, imagem, commit ou PR.
 
-## Desenvolvimento local
+## Desenvolvimento
+
+React 19, Vite e Tailwind no `frontend/`. Node 22, Express, Prisma e PostgreSQL no `backend/`.
 
 ```bash
-# Infra
 docker compose up -d postgres redis evolution-api
 
-# Backend
 cd backend
-cp .env.example .env
 npm install
 npx prisma generate
-npx prisma migrate deploy
-npm run dev            # http://localhost:3001
+npm run dev        # http://localhost:3001
 
-# Frontend
-cd frontend
+cd ../frontend
 npm install
-npm run dev            # http://localhost:5173 (proxy para a API)
+npm run dev        # http://localhost:5173
 ```
 
-## Deploy
+Fora do Docker, a API lê só o `backend/.env`. Antes do `npm run dev`:
 
-O app roda em Docker Compose num homelab e é exposto por **Cloudflare Tunnel** (nginx do container + Traefik no host):
+- Copie do `.env` da raiz `JWT_SECRET`, `BOT_API_KEY`, `EVOLUTION_API_KEY`, `EVOLUTION_WEBHOOK_SECRET` e `PLUGGY_WEBHOOK_SECRET`. Sem os dois segredos de webhook ela não sobe.
+- No `DATABASE_URL`, ponha a senha do banco e troque `postgres:5432` por `localhost:5555`.
+- No `EVOLUTION_API_URL`, use `http://localhost:8082`.
 
-```
-Internet ──▶ Cloudflare Tunnel ──▶ Traefik ──▶ nginx (iasconta-web) ──▶ API
-```
-
-- Domínio: `https://iasconta.jesielpfeifer.com`
-- O rebuild de imagem é feito com `docker compose up -d --build api web`; após recriar a API, recarregue o nginx (`docker exec iasconta-web nginx -s reload`) para evitar 502 por cache de DNS.
-
-## Release
-
-O projeto usa [Conventional Commits](https://www.conventionalcommits.org/pt-br/) (`feat:`, `fix:`, `docs:`...) e o processo de release é semiautomático: a próxima versão é calculada a partir dos commits entre as tags.
-
-| Commit | Bump |
-|---|---|
-| `feat!:` ou `BREAKING CHANGE` | major (ex.: v2.0.0) |
-| `feat:` | minor (ex.: v1.1.0) |
-| `fix:` / `perf:` / `docs:` / demais | patch (ex.: v1.0.1) |
-
-**Pelo GitHub (recomendado):** em **Actions → Release → Run workflow**, escolha o tipo — `auto` calcula o bump pelos commits, ou force `patch`/`minor`/`major`. O workflow gera o changelog agrupado (🚀 Features, 🐛 Fixes, ⚙️ Manutenção) com links para commits/PRs, cria a tag `vX.Y.Z` e publica a Release com as notas geradas.
-
-**Localmente (desenvolvedor):**
+Os testes do servidor usam um banco descartável:
 
 ```bash
-./scripts/release.sh                    # bump automático e publica
-./scripts/release.sh --tipo=major       # força major (ex.: primeira release v1.0.0)
-./scripts/release.sh --dry-run          # pré-visualiza versão e changelog, sem criar nada
+cd backend
+TEST_DATABASE_URL=postgresql://postgres:senha@localhost:5432/teste npm test
 ```
 
-O script atualiza o `CHANGELOG.md`, cria a tag anotada e publica a Release via `gh`. Sem mudanças desde a última tag, o processo aborta.
-
-## Estrutura
-
 ```
-IAsConta/
-├── docker-compose.yml        # postgres, redis, api, web, evolution-api
-├── backend/
-│   ├── prisma/schema.prisma  # schema + migrations
-│   └── src/
-│       ├── api/              # rotas REST, middleware (auth, security), services
-│       ├── bot/              # WhatsApp: nlp (commands, regex, groq), platforms
-│       └── parsers/          # Nubank CSV, Caixa PDF
-├── frontend/
-│   └── src/
-│       ├── components/       # Layout, ChatBot, TransactionForm, cards
-│       ├── hooks/            # useAuth, useDashboard, useTransactions
-│       └── pages/            # Dashboard, Transactions, Bills, Goals, Investments, Annual, Salary, Setup, Login
-└── .env                      # secrets (não versionado)
+backend/
+  prisma/       schema e migrações
+  src/api/      rotas e serviços
+  src/bot/      WhatsApp e interpretação das mensagens
+  src/parsers/  arquivos do Nubank e da Caixa
+  test/
+frontend/
+  public/       landing, ícones e manifesto
+  src/          telas, componentes e hooks
 ```
 
-## Como este projeto foi construído
+## Versões
 
-Desenvolvimento orquestrado por agentes de IA (Hermes Agent) com fluxo de PRs no GitHub, revisão automatizada (CodeRabbit), correções guiadas e deploy contínuo no homelab — um case de "software house autônoma" aplicado a um produto real em uso.
+Os commits seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/). Em **Actions > Release > Run workflow** a versão é calculada pelos commits e publicada com as notas. Pra ver antes, rode `./scripts/release.sh --dry-run`.
+
+## Como foi feito
+
+O IAsConta nasceu como um experimento de engenharia agêntica: código escrito por agentes de IA, com pull requests e revisão automática.

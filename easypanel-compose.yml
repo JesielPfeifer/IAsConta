@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: prisma
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
       POSTGRES_DB: contas
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -25,10 +25,10 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_PROVIDER: postgresql
-      DATABASE_CONNECTION_URI: postgresql://postgres:prisma@postgres:5432/contas?schema=evolution_api
+      DATABASE_CONNECTION_URI: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/contas?schema=evolution_api
       CACHE_REDIS_ENABLED: "true"
       CACHE_REDIS_URI: redis://redis:6379/6
-      AUTHENTICATION_API_KEY: secret_api_key
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?defina no .env}
       WEBHOOK_GLOBAL_ENABLED: "true"
       WEBHOOK_GLOBAL_URL: http://api:3001/webhook/evolution
       WEBHOOK_GLOBAL_EVENTS: "MESSAGES_UPSERT"
@@ -40,7 +40,7 @@ services:
     image: iasconta-api:latest
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://postgres:prisma@postgres:5432/contas?schema=public
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/contas?schema=public
       # BOT_DEFAULT_EMAIL: defina no backend/.env
     depends_on:
       postgres:

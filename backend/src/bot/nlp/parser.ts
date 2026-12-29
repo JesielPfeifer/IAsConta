@@ -2,7 +2,7 @@ import { parseWithRegex, extractPaymentMethod, extractInstallments as extractTxI
 import { parseWithGroq, chatWithGroq } from './groq.js';
 import { callApi } from '../client.js';
 import { prisma } from '../../lib/prisma.js';
-import { donoDosDados } from '../../lib/casal.js';
+import { citaNome, donoDosDados } from '../../lib/casal.js';
 import { handleFinancialCommand } from './commands.js';
 import { setPendingState, getPendingState, clearPendingState } from './conversation.js';
 import { brl } from '../../lib/money.js';
@@ -165,7 +165,7 @@ function formatConfirmation(parsed: ParsedTransaction): string {
   return msg;
 }
 
-// Formato da esposa: "Celular 70,00 (26/06) guardado"
+// Formato de lista: "Celular 60,00 (15/03) guardado"
 // Formato: descricao valor (data) status
 function parseListLine(line: string): ParsedTransaction | null {
   const cleaned = line.trim();
@@ -237,21 +237,21 @@ function isBillCommand(text: string): boolean {
 
 // Extrair nome da conta fixa do comando
 function extractBillName(text: string): string | null {
-  // "Adicionar conta fixa: fies 522,00" -> "fies"
+  // "Adicionar conta fixa: academia 100,00" -> "academia"
   const matchColon = /(?:adicione|adicionar|criar|crie|colocar|coloque|cadastrar|cadastre)\s+(?:conta|fixa|mensal|fixo|parcela)\s*:\s*(.+?)(?:\s+\d|$)/i.exec(text);
   if (matchColon) return matchColon[1].trim();
 
-  // "adicione FIES como conta fixa" -> "FIES"
+  // "adicione ACADEMIA como conta fixa" -> "ACADEMIA"
   const matchComo = /(?:adicione|adicionar|criar|crie|colocar|coloque|cadastrar|cadastre)\s+(.+?)\s+(?:como|como\s+uma)\s+(?:conta|fixa|mensal|fixo|parcela)/i.exec(text);
   if (matchComo) return matchComo[1].trim();
 
-  // "FIES conta fixa" -> "FIES"
+  // "ACADEMIA conta fixa" -> "ACADEMIA"
   const matchPrefix = /^(.+?)\s+(?:conta|fixa|mensal|fixo|parcela)/i.exec(text);
   if (matchPrefix && !/^(adicione|adicionar|criar|crie|colocar|coloque|cadastrar|cadastre)$/i.test(matchPrefix[1].trim())) {
     return matchPrefix[1].trim();
   }
 
-  // "conta fixa FIES" -> "FIES"
+  // "conta fixa ACADEMIA" -> "ACADEMIA"
   const matchSuffix = /(?:conta|fixa|mensal|fixo|parcela)\s+(.+?)(?:\s+\d|$)/i.exec(text);
   if (matchSuffix && !/^\d/.test(matchSuffix[1].trim())) {
     return matchSuffix[1].trim();
@@ -457,7 +457,10 @@ export async function processMessage(
         }
       }
 
-      if (/salario.*(esposa|mulher|duda)/i.test(lower) || /(esposa|mulher|duda).*salario/i.test(lower)) {
+      // Com os dois nomes na pergunta, a resposta de baixo traz os dois.
+      const nomeDela = await getSetting(casaId, 'wifeName', process.env.WIFE_NAME);
+      const nomeDele = await getSetting(casaId, 'husbandName', process.env.HUSBAND_NAME);
+      if (/salario.*(esposa|mulher)/i.test(lower) || /(esposa|mulher).*salario/i.test(lower) || (/salario/i.test(lower) && citaNome(lower, nomeDela) && !citaNome(lower, nomeDele))) {
         if (wifeSalary > 0) {
           return { success: true, message: `O salário da esposa é de ${brl(wifeSalary)}.` };
         }

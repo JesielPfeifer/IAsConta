@@ -330,7 +330,7 @@ export interface PluggyAccount {
   name?: string;
   marketingName?: string;
   number?: string;
-  owner?: string; // Open Finance account holder (e.g. "JESIEL VIANA PFEIFER")
+  owner?: string; // Open Finance account holder (e.g. "MARINA SOUZA")
   balance: number;
   currencyCode: string;
   creditData?: {
@@ -428,7 +428,7 @@ export interface PluggyBill {
  * differs per installment — strip it so all parcels of the same purchase map
  * to the same group. The account id, the purchase date and the ROUNDED parcel
  * amount are part of the key so two DIFFERENT purchases from the same store
- * (e.g. two CAMPO BOM orders in 10x on the same day) still group together,
+ * (e.g. two LOJA EXEMPLO orders in 10x on the same day) still group together,
  * while cents-level differences between parcels of the same purchase (fees)
  * still group together. SHA-256 (MD5 was flagged by static analysis; this is
  * not security-sensitive but SHA-256 silences the warning at no cost).

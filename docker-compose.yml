@@ -4,7 +4,7 @@ services:
         restart: unless-stopped
         environment:
             POSTGRES_USER: postgres
-            POSTGRES_PASSWORD: prisma
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
             POSTGRES_DB: contas
         volumes:
             - pgdata:/var/lib/postgresql/data
@@ -37,9 +37,10 @@ services:
         env_file:
             - ./backend/.env
         environment:
-            DATABASE_URL: postgresql://postgres:prisma@postgres:5432/contas?schema=public
+            DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/contas?schema=public
             API_URL: http://api:3001
             EVOLUTION_API_URL: http://evolution-api:8080
+            EVOLUTION_API_KEY: ${EVOLUTION_API_KEY}
             JWT_SECRET: ${JWT_SECRET}
             BOT_API_KEY: ${BOT_API_KEY}
             # Secrets de webhook DEDICADOS e OBRIGATÓRIOS (sem fallback): sem
@@ -74,7 +75,7 @@ services:
             - easypanel
         labels:
             - "traefik.enable=true"
-            - "traefik.http.routers.iasconta-web.rule=Host(`iasconta.jesielpfeifer.com`)"
+            - "traefik.http.routers.iasconta-web.rule=Host(`${APP_DOMAIN:?defina no .env}`)"
             - "traefik.http.routers.iasconta-web.priority=100"
             - "traefik.http.routers.iasconta-web.entrypoints=http,https"
             - "traefik.http.routers.iasconta-web.tls=true"
@@ -90,13 +91,13 @@ services:
         environment:
             SERVER_URL: http://localhost:8080
             DATABASE_PROVIDER: postgresql
-            DATABASE_CONNECTION_URI: postgresql://postgres:prisma@postgres:5432/contas?schema=evolution_api
+            DATABASE_CONNECTION_URI: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/contas?schema=evolution_api
             CACHE_REDIS_ENABLED: "true"
             CACHE_REDIS_URI: redis://redis:6379/6
-            AUTHENTICATION_API_KEY: secret_api_key
+            AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?defina no .env}
             LOG_LEVEL: ERROR,WARN,INFO
             LOG_BAILEYS: error
-            WA_BUSINESS_TOKEN_WEBHOOK: secret_api_key
+            WA_BUSINESS_TOKEN_WEBHOOK: ${EVOLUTION_API_KEY}
             # Global webhook DISABLED: Evolution v2.3.7 sends it WITHOUT custom
             # headers → API rejeita (401) e gera ruído. Eventos devem vir sempre
             # por webhook POR-INSTÂNCIA (configurado pelo app na criação).

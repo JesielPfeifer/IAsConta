@@ -6,7 +6,8 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
-const FILE_PATH = "C:\\Users\\jesie\\Downloads\\Financeiro - 2026.xlsx";
+// Uso: npx tsx src/scripts/import-xlsx.ts caminho/da/planilha.xlsx
+const FILE_PATH = process.argv[2] || "";
 
 const MONTH_SHEETS: Record<string, number> = {
   Janeiro: 1,
@@ -53,13 +54,13 @@ function mapPaymentMethod(method: string): string {
 
 function mapContas(description: string): string {
   const lower = description.toLowerCase();
-  if (/carro|pneu|manutenc[aoa]|civic|palio|estacionamento/i.test(lower)) return "Veículo";
+  if (/carro|pneu|manutenc[aoa]|estacionamento/i.test(lower)) return "Veículo";
   if (/\bap\b|aluguel/i.test(lower)) return "Moradia";
   if (/juros|parcel/i.test(lower)) return "Financiamento";
-  if (/fies|pucrs/i.test(lower)) return "Educação";
+  if (/fies|faculdade|universidade/i.test(lower)) return "Educação";
   if (/celular/i.test(lower)) return "Telefonia";
-  if (/shopee|mercadolivre|amazon|superlegal/i.test(lower)) return "Compras";
-  if (/hostinger|cartao|salete/i.test(lower)) return "Serviços";
+  if (/shopee|mercadolivre|amazon/i.test(lower)) return "Compras";
+  if (/hospedagem|dom[ií]nio|cartao/i.test(lower)) return "Serviços";
   return "Contas";
 }
 
@@ -148,6 +149,10 @@ function cellStr(val: unknown): string {
 }
 
 async function main() {
+  if (!FILE_PATH) {
+    console.error("Uso: npx tsx src/scripts/import-xlsx.ts caminho/da/planilha.xlsx");
+    process.exit(1);
+  }
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   const email = await rl.question("Enter user email: ");
   rl.close();

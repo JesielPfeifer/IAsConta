@@ -398,7 +398,7 @@ export default function PluggySettingsCard({ convidado = false }: { convidado?: 
               value={attachItemId}
               onChange={(e) => setAttachItemId(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAttach()}
-              placeholder="1498c237-c9b7-4527-a93d-270a769eb8e0"
+              placeholder="00000000-0000-0000-0000-000000000000"
               aria-label="ID do item na Pluggy"
               className="input min-w-[220px] !w-auto flex-1"
             />
